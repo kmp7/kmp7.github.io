@@ -1,0 +1,515 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<link rel="icon" href="favicon-c.ico" type="image/x-icon">
+<link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kmp+</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg-primary:#ffffff;--bg-secondary:#f5f5f5;--bg-card:#ffffff;
+--header-bg:#0F5F50;--nav-color:#0F5F50;--heading-color:#269e70;
+--interactive:#6AB0A6;--accent:#D48B12;
+--text-primary:#1a1a1a;--text-secondary:#444;--text-muted:#777;
+--border:#ddd;--shadow:0 2px 12px rgba(0,0,0,.08);
+--correct:#2e7d32;--wrong:#c62828;--correct-bg:#e8f5e9;--wrong-bg:#ffebee;
+--modal-bg:rgba(0,0,0,.55);--card-border:#e0e0e0;
+}
+[data-theme="dark"]{
+--bg-primary:#181a1b;--bg-secondary:#1e2122;--bg-card:#242728;
+--text-primary:#d4d0c8;--text-secondary:#b0aca4;--text-muted:#888;
+--border:#3a3d3e;--shadow:0 2px 12px rgba(0,0,0,.35);
+--correct:#4caf50;--wrong:#ef5350;--correct-bg:#1b3a1b;--wrong-bg:#3a1b1b;
+--card-border:#3a3d3e;--modal-bg:rgba(0,0,0,.75);
+}
+html{scroll-behavior:smooth}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:var(--bg-secondary);color:var(--text-primary);line-height:1.6;min-height:100vh;display:flex;flex-direction:column;transition:background .3s,color .3s}
+header{background:var(--header-bg);color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header h1{font-size:1.15rem;font-weight:600;letter-spacing:.3px}
+.theme-toggle{background:none;border:2px solid rgba(255,255,255,.4);border-radius:50%;width:38px;height:38px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color .3s}
+.theme-toggle:hover{border-color:#fff}
+.theme-toggle svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[data-theme="dark"] .icon-moon{display:none}
+:not([data-theme="dark"]) .icon-sun{display:none}
+main{flex:1;max-width:820px;width:100%;margin:0 auto;padding:24px 16px}
+.card{background:var(--bg-card);border:1px solid var(--card-border);border-radius:12px;padding:32px;margin-bottom:24px;box-shadow:var(--shadow);transition:background .3s,border-color .3s}
+.card h2{color:var(--nav-color);font-size:1.35rem;margin-bottom:8px}
+.card p.sub{color:var(--text-muted);font-size:.92rem;margin-bottom:20px}
+label.field{display:block;font-weight:600;margin-bottom:6px;color:var(--heading-color);font-size:.95rem}
+input[type="text"]{width:100%;padding:11px 14px;border:2px solid var(--border);border-radius:8px;font-size:1rem;background:var(--bg-secondary);color:var(--text-primary);transition:border-color .3s}
+input[type="text"]:focus{outline:none;border-color:var(--interactive)}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:11px 28px;border:none;border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer;transition:background .25s,transform .15s,opacity .25s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--interactive);color:#fff}
+.btn-primary:hover{background:var(--nav-color)}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-accent:hover{background:#b8760f}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.form-row{margin-bottom:16px}
+.timer-bar{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding:12px 16px;background:var(--bg-secondary);border-radius:10px;border:1px solid var(--card-border)}
+.timer-bar .time{font-size:1.3rem;font-weight:700;color:var(--accent);min-width:56px;font-variant-numeric:tabular-nums}
+.timer-bar .time.danger{color:var(--wrong)}
+.progress-wrap{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;background:var(--interactive);border-radius:4px;transition:width .4s}
+.progress-text{font-size:.85rem;color:var(--text-muted);min-width:80px;text-align:right}
+.question-block{margin-bottom:20px}
+.question-block .q-num{display:inline-block;background:var(--heading-color);color:#fff;border-radius:6px;padding:2px 10px;font-size:.82rem;font-weight:700;margin-bottom:8px}
+.question-block .q-text{font-size:1.05rem;font-weight:600;margin-bottom:14px;color:var(--text-primary)}
+.options{display:flex;flex-direction:column;gap:8px}
+.opt-label{display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border:2px solid var(--border);border-radius:8px;cursor:pointer;transition:border-color .2s,background .2s;font-size:.97rem}
+.opt-label:hover{border-color:var(--interactive);background:rgba(106,176,166,.07)}
+.opt-label input{margin-top:3px;accent-color:var(--interactive);width:17px;height:17px;flex-shrink:0}
+.opt-label.selected{border-color:var(--interactive);background:rgba(106,176,166,.1)}
+.opt-label.correct-answer{border-color:var(--correct)!important;background:var(--correct-bg)!important}
+.opt-label.wrong-answer{border-color:var(--wrong)!important;background:var(--wrong-bg)!important}
+.nav-buttons{display:flex;gap:12px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.result-summary{text-align:center;padding:16px 0}
+.result-summary .score{font-size:2.8rem;font-weight:800}
+.result-summary .score.pass{color:var(--correct)}
+.result-summary .score.fail{color:var(--wrong)}
+.result-summary .verdict{font-size:1.1rem;margin-top:6px;font-weight:600}
+.result-summary .details{margin-top:12px;color:var(--text-secondary);font-size:.93rem}
+.review-item{padding:14px;border-radius:8px;margin-bottom:10px;border-left:4px solid var(--border)}
+.review-item.ok{border-left-color:var(--correct);background:var(--correct-bg)}
+.review-item.nok{border-left-color:var(--wrong);background:var(--wrong-bg)}
+.review-item .ri-q{font-weight:600;margin-bottom:4px;font-size:.95rem}
+.review-item .ri-a{font-size:.9rem;color:var(--text-secondary)}
+
+/* Modal / Certificate */
+.modal-overlay{position:fixed;inset:0;background:var(--modal-bg);display:flex;align-items:center;justify-content:center;z-index:500;padding:12px;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.modal-overlay.active{opacity:1;visibility:visible}
+.certificate{background:#fff;color:#1a1a1a;border-radius:14px;max-width:480px;width:100%;padding:0;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.25);max-height:96vh;overflow-y:auto}
+.cert-header{background:var(--header-bg);color:#fff;padding:16px 20px;text-align:center}
+.cert-header h2{font-size:1.15rem;letter-spacing:.5px}
+.cert-header .sub{font-size:.78rem;opacity:.85;margin-top:2px}
+.cert-body{padding:18px 22px}
+.cert-body .cert-icon{text-align:center;margin-bottom:10px}
+.cert-body .cert-icon svg{width:48px;height:48px}
+.cert-body .cert-name{text-align:center;font-size:1.25rem;font-weight:700;color:var(--nav-color);margin-bottom:4px}
+.cert-body .cert-label{text-align:center;font-size:.82rem;color:#777;margin-bottom:14px}
+.cert-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:.88rem;margin-bottom:14px}
+.cert-grid dt{color:#777;font-weight:600}
+.cert-grid dd{color:#1a1a1a;text-align:right}
+.cert-result{text-align:center;padding:10px;border-radius:8px;margin-bottom:12px}
+.cert-result.pass{background:#e8f5e9;color:#2e7d32}
+.cert-result.fail{background:#ffebee;color:#c62828}
+.cert-result .cr-score{font-size:1.8rem;font-weight:800}
+.cert-result .cr-text{font-size:.85rem;font-weight:600}
+.cert-footer{text-align:center;padding:10px 20px 16px;font-size:.75rem;color:#aaa;border-top:1px solid #eee}
+.cert-actions{display:flex;gap:10px;justify-content:center;margin-top:10px}
+
+.hidden{display:none!important}
+
+footer{background:var(--header-bg);color:rgba(255,255,255,.7);text-align:center;padding:14px;font-size:.82rem}
+
+@media(max-width:540px){
+header h1{font-size:.95rem}
+.card{padding:20px 16px}
+.cert-grid{grid-template-columns:1fr;gap:4px}
+.cert-grid dd{text-align:left}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Модели безопасности</h1>
+<button class="theme-toggle" id="themeToggle" aria-label="Переключить тему">
+<svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+<svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+</button>
+</header>
+
+<main>
+<!-- Login -->
+<div id="loginScreen" class="card">
+<h2>TEST | CMT</h2>
+<p class="sub">Модели безопасности в МП и КМ (образовательный контекст)</p>
+<div class="form-row">
+<label class="field" for="nameInput">Фамилия и имя</label>
+<input type="text" id="nameInput" placeholder="Орлова Ева" autocomplete="off">
+</div>
+<p style="font-size:.85rem;color:var(--text-muted);margin-bottom:16px">
+Ограничение времени: <strong>120 секунд</strong> &nbsp;|&nbsp; 20 вопросов (одиночный выбор) &nbsp;|&nbsp;Проходной балл: 80 %
+</p>
+<button class="btn btn-primary" id="startBtn" disabled>Начать тест</button>
+</div>
+
+<!-- Quiz -->
+<div id="quizScreen" class="hidden">
+<div class="timer-bar">
+<div class="time" id="timerDisplay">02:00</div>
+<div class="progress-wrap"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+<div class="progress-text" id="progressText">1 / 20</div>
+</div>
+<div class="card" id="questionCard"></div>
+<div class="nav-buttons">
+<button class="btn btn-primary" id="prevBtn">← Назад</button>
+<button class="btn btn-primary" id="nextBtn">Далее →</button>
+<button class="btn btn-accent hidden" id="submitBtn">Сдать тест</button>
+</div>
+</div>
+
+<!-- Results -->
+<div id="resultScreen" class="hidden">
+<div class="card">
+<div class="result-summary">
+<div class="score" id="resScore"></div>
+<div class="verdict" id="resVerdict"></div>
+<div class="details" id="resDetails"></div>
+</div>
+<div style="text-align:center;margin-top:14px">
+<button class="btn btn-accent" id="showCertBtn">Показать сертификат</button>
+<button class="btn btn-primary" id="retryBtn" style="margin-left:10px">Попробовать снова</button>
+</div>
+</div>
+<div class="card">
+<h2 style="margin-bottom:14px">Обзор вопросов</h2>
+<div id="reviewList"></div>
+</div>
+</div>
+</main>
+
+<!-- Certificate Modal -->
+<div class="modal-overlay" id="certModal">
+<div class="certificate" id="certContent">
+<div class="cert-header">
+<h2>СЕРТИФИКАТ</h2>
+<div class="sub">Тест знаний — риски безопасности машинного перевода</div>
+</div>
+<div class="cert-body">
+<div class="cert-icon">
+<svg viewBox="0 0 64 64" fill="none" stroke="#0F5F50" stroke-width="2.5"><circle cx="32" cy="24" r="18"/><path d="M24 42l-4 18 12-6 12 6-4-18" fill="#D48B12" stroke="#D48B12"/><path d="M22 18l4 8 8-2 8 2 4-8" stroke="#269e70" stroke-width="2"/><circle cx="32" cy="24" r="6" fill="#6AB0A6" stroke="none"/></svg>
+</div>
+<div class="cert-name" id="certName"></div>
+<div class="cert-label">успешно прошёл(ла) тест знаний</div>
+<dl class="cert-grid">
+<dt>Дата:</dt><dd id="certDate"></dd>
+<dt>Время:</dt><dd id="certTime"></dd>
+<dt>Длительность:</dt><dd id="certDuration"></dd>
+<dt>Правильных ответов:</dt><dd id="certCorrect"></dd>
+<dt>Всего вопросов:</dt><dd>20</dd>
+<dt>Проходной балл:</dt><dd>80 %</dd>
+</dl>
+<div class="cert-result" id="certResult">
+<div class="cr-score" id="certPercent"></div>
+<div class="cr-text" id="certStatus"></div>
+</div>
+</div>
+<div class="cert-footer">
+Курс «Машинный перевод» · Создано <span id="certGenDate"></span>
+<div class="cert-actions">
+<button class="btn btn-primary" id="closeCertBtn" style="padding:8px 22px;font-size:.9rem">Закрыть</button>
+</div>
+</div>
+</div>
+</div>
+
+<footer><p>© 2026 | kmp | CC BY-NC-SA 4.0<br>для всех</p></footer>
+
+<script>
+(function(){
+
+/* ── Anti-Inspect (basic) ── */
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+document.addEventListener('keydown',function(e){
+if(e.key==='F12'||(e.ctrlKey&&e.shiftKey&&['I','J','C','U'].includes(e.key.toUpperCase()))||(e.ctrlKey&&e.key.toLowerCase()==='u')){e.preventDefault()}
+});
+
+/* ── Questions ── */
+const QUESTIONS=[
+{
+"question":"Какая область безопасности охватывает риск некорректной передачи падежных форм и выбора времени в выходных данных МП?",
+"options":["Коммуникативная безопасность","Лингвистическая безопасность","Педагогическая безопасность","Техническая безопасность"],
+"correctIndex":1
+},
+{
+"question":"Что понимается в контексте МП под «галлюцинациями»?",
+"options":["Визуальные ошибки отображения пользовательского интерфейса","Информация, добавленная моделью и отсутствующая в исходном тексте","Ошибки распознавания речи в аудиофайлах","Технические сбои сервера МП"],
+"correctIndex":1
+},
+{
+"question":"Какая мера рекомендуется для обеспечения терминологической согласованности в специальных переводах?",
+"options":["Исключительное использование LLM","Создание и ведение терминологических глоссариев","Использование исключительно бесплатных онлайн-сервисов","Отказ от постредактирования"],
+"correctIndex":1
+},
+{
+"question":"Какая область риска касается искажения иллокутивной силы речевого акта?",
+"options":["Когнитивная безопасность","Техническая безопасность","Коммуникативная безопасность","Этическая безопасность"],
+"correctIndex":2
+},
+{
+"question":"Какой пример иллюстрирует нарушение конвенций вежливости при МП?",
+"options":["Термин переводится в тексте по-разному","Различение Du/Sie передаётся некорректно","Сервер МП временно недоступен","Литературная ссылка оформлена неверно"],
+"correctIndex":1
+},
+{
+"question":"Какая теория лежит в основе анализа Face-Threatening Acts при оценке МП?",
+"options":["Универсальная грамматика Хомского","Только теория речевых актов Остина","Теория вежливости Браун и Левинсона","Семиотическая теория Соссюра"],
+"correctIndex":2
+},
+{
+"question":"Какова рекомендуемая контрмера против растущей зависимости студентов от МП?",
+"options":["Полный запрет МП на всём протяжении обучения","Внедрение принципа «поддержка, а не замена» с обязательными заданиями без МП","Неограниченное использование МП на всех экзаменах","Использование исключительно Google Translate"],
+"correctIndex":1
+},
+{
+"question":"Какой риск относится к когнитивной безопасности?",
+"options":["Утечка данных в облачных сервисах","Нарушение авторских прав","Ухудшение критического мышления из-за некритического использования МП","Непреднамеренное обострение конфликта из-за ошибочного перевода"],
+"correctIndex":2
+},
+{
+"question":"Что рекомендуется в качестве меры против когнитивной перегрузки при неоднозначных выходных данных МП?",
+"options":["Немедленное отключение системы МП","Предоставление структурированных контрольных списков для проверки перевода","Отказ от любого постредактирования","Использование исключительно нейронных систем МП"],
+"correctIndex":1
+},
+{
+"question":"Какой аспект относится к этической и правовой безопасности при использовании МП?",
+"options":["Стилистическое упрощение специальных текстов","Алгоритмическая предвзятость и дискриминация в выходных данных МП","Когнитивная перегрузка студентов","Снижение языковой компетенции"],
+"correctIndex":1
+},
+{
+"question":"Какой пример иллюстрирует алгоритмический bias в системах МП?",
+"options":["Сервис перевода временно недоступен","Гендерно-нейтральные названия профессий автоматически переводятся в мужском роде","Термин переводится последовательно","Выходные данные МП содержат корректные ссылки на источники"],
+"correctIndex":1
+},
+{
+"question":"Какая мера рекомендуется для защиты данных при использовании облачных систем МП?",
+"options":["Загружать все тексты без ограничений","Анонимизация чувствительных текстов и использование решений, совместимых с GDPR","Использование исключительно платных сервисов","Отказ от любых электронных средств перевода"],
+"correctIndex":1
+},
+{
+"question":"Какой риск относится к «психологической и эмоциональной безопасности»?",
+"options":["Отсутствие воспроизводимости результатов","Токсичное или травмирующее содержание в выходных данных МП","Непоследовательная терминология","Неверные падежные формы"],
+"correctIndex":1
+},
+{
+"question":"Что может привести к ухудшению профессионального самовосприятия будущих преподавателей?",
+"options":["Регулярный анализ ошибок МП","Восприятие, что системы ИИ делают человеческую языковую компетенцию ненужной","Использование терминологических глоссариев","Участие в упражнениях по постредактированию"],
+"correctIndex":1
+},
+{
+"question":"Что понимается под «состязательными входными данными» (adversarial inputs) в системах МП?",
+"options":["Особенно длинные исходные тексты, перегружающие систему","Целенаправленно сконструированные входные данные для манипуляции ошибочными выходными данными модели","Стандартизированные тестовые наборы для оценки качества","Многоязычные входные тексты"],
+"correctIndex":1
+},
+{
+"question":"Почему зависимость от версии систем МП на основе LLM проблематична?",
+"options":["Потому что старые версии всегда дают лучшие результаты","Потому что разные версии модели могут выдавать сильно различающиеся результаты для идентичных входных данных","Потому что публикуется только одна версия","Потому что различия версий не влияют на качество перевода"],
+"correctIndex":1
+},
+{
+"question":"Какой риск относится к педагогической безопасности?",
+"options":["Утечка метаданных в облачных сервисах","Искажение оценки успеваемости из-за немаркированного использования МП","Неспособность системы МП распознать иронию","Алгоритмический bias в обучающих данных"],
+"correctIndex":1
+},
+{
+"question":"Какая стратегия оценки рекомендуется, чтобы учесть процесс создания перевода?",
+"options":["Исключительная оценка конечного продукта","Процессно-ориентированные рубрики с черновиками, комментариями и рефлексивными отчётами","Автоматическая оценка второй системой МП","Оценка исключительно по длине текста"],
+"correctIndex":1
+},
+{
+"question":"Что рекомендуется в качестве центральной меры против неравного доступа к инструментам МП?",
+"options":["Запрет всех инструментов МП на занятии","Предоставление равного доступа к МП со стороны учреждения и поощрение открытых альтернатив","Использование исключительно платных премиум-сервисов","Самостоятельное приобретение студентами без поддержки"],
+"correctIndex":1
+},
+{
+"question":"Какой основополагающий принцип сформулирован для дидактической интеграции МП в языковое обучение?",
+"options":["МП должен быть полностью запрещён","МП должен использоваться исключительно для автоматической оценки","МП должен рассматриваться как рефлексивный объект обучения — ни запрещён, ни допущен некритически","МП должен полностью заменить человеческий перевод"],
+"correctIndex":2
+}
+];
+
+/* ── State ── */
+let studentName='';
+let answers=new Array(QUESTIONS.length).fill(-1);
+let currentQ=0;
+let timerInterval=null;
+let secondsLeft=120;
+let startTime=null;
+let endTime=null;
+
+/* ── DOM ── */
+const $=id=>document.getElementById(id);
+const loginScreen=$('loginScreen');
+const quizScreen=$('quizScreen');
+const resultScreen=$('resultScreen');
+const nameInput=$('nameInput');
+const startBtn=$('startBtn');
+const timerDisplay=$('timerDisplay');
+const progressFill=$('progressFill');
+const progressText=$('progressText');
+const questionCard=$('questionCard');
+const prevBtn=$('prevBtn');
+const nextBtn=$('nextBtn');
+const submitBtn=$('submitBtn');
+const resScore=$('resScore');
+const resVerdict=$('resVerdict');
+const resDetails=$('resDetails');
+const showCertBtn=$('showCertBtn');
+const retryBtn=$('retryBtn');
+const reviewList=$('reviewList');
+const certModal=$('certModal');
+const closeCertBtn=$('closeCertBtn');
+const themeToggle=$('themeToggle');
+
+/* ── Theme ── */
+themeToggle.addEventListener('click',()=>{
+document.documentElement.toggleAttribute('data-theme');
+if(document.documentElement.hasAttribute('data-theme')){
+document.documentElement.setAttribute('data-theme','dark');
+}
+});
+
+/* ── Login ── */
+nameInput.addEventListener('input',()=>{
+startBtn.disabled=nameInput.value.trim().length<3;
+});
+startBtn.addEventListener('click',beginQuiz);
+
+function beginQuiz(){
+studentName=nameInput.value.trim();
+if(studentName.length<3)return;
+loginScreen.classList.add('hidden');
+quizScreen.classList.remove('hidden');
+currentQ=0;
+answers.fill(-1);
+secondsLeft=120;
+startTime=new Date();
+renderQuestion();
+startTimer();
+}
+
+/* ── Timer ── */
+function startTimer(){
+updateTimerDisplay();
+timerInterval=setInterval(()=>{
+secondsLeft--;
+updateTimerDisplay();
+if(secondsLeft<=0){clearInterval(timerInterval);finishQuiz();}
+},1000);
+}
+function updateTimerDisplay(){
+const m=String(Math.floor(secondsLeft/60)).padStart(2,'0');
+const s=String(secondsLeft%60).padStart(2,'0');
+timerDisplay.textContent=m+':'+s;
+timerDisplay.classList.toggle('danger',secondsLeft<=15);
+}
+
+/* ── Render ── */
+function renderQuestion(){
+const q=QUESTIONS[currentQ];
+progressFill.style.width=((currentQ+1)/QUESTIONS.length*100)+'%';
+progressText.textContent=(currentQ+1)+' / '+QUESTIONS.length;
+prevBtn.disabled=currentQ===0;
+nextBtn.classList.toggle('hidden',currentQ===QUESTIONS.length-1);
+submitBtn.classList.toggle('hidden',currentQ!==QUESTIONS.length-1);
+
+let html=`<div class="question-block">
+<span class="q-num">Вопрос ${currentQ+1}</span>
+<div class="q-text">${q.question}</div>
+<div class="options">`;
+q.options.forEach((o,i)=>{
+const checked=answers[currentQ]===i?'checked':'';
+const sel=answers[currentQ]===i?' selected':'';
+html+=`<label class="opt-label${sel}" data-idx="${i}">
+<input type="radio" name="q${currentQ}" value="${i}" ${checked}>
+<span>${o}</span></label>`;
+});
+html+=`</div></div>`;
+questionCard.innerHTML=html;
+
+questionCard.querySelectorAll('.opt-label').forEach(lbl=>{
+lbl.addEventListener('click',function(){
+const idx=parseInt(this.dataset.idx);
+answers[currentQ]=idx;
+questionCard.querySelectorAll('.opt-label').forEach(l=>l.classList.remove('selected'));
+this.classList.add('selected');
+this.querySelector('input').checked=true;
+});
+});
+}
+
+/* ── Navigation ── */
+prevBtn.addEventListener('click',()=>{if(currentQ>0){currentQ--;renderQuestion();}});
+nextBtn.addEventListener('click',()=>{if(currentQ<QUESTIONS.length-1){currentQ++;renderQuestion();}});
+submitBtn.addEventListener('click',()=>{
+const unanswered=answers.filter(a=>a===-1).length;
+if(unanswered>0){
+if(!confirm(`Вы ещё не ответили на ${unanswered} вопрос(ов). Всё равно сдать?`))return;
+}
+finishQuiz();
+});
+
+/* ── Finish ── */
+function finishQuiz(){
+clearInterval(timerInterval);
+endTime=new Date();
+quizScreen.classList.add('hidden');
+resultScreen.classList.remove('hidden');
+
+let correct=0;
+QUESTIONS.forEach((q,i)=>{if(answers[i]===q.correctIndex)correct++;});
+const pct=Math.round(correct/QUESTIONS.length*100);
+const passed=pct>=80;
+
+resScore.textContent=pct+' %';
+resScore.className='score '+(passed?'pass':'fail');
+resVerdict.textContent=passed?'✅ Сдано — поздравляем!':'❌ Не сдано';
+resVerdict.style.color=passed?'var(--correct)':'var(--wrong)';
+
+const dur=Math.round((endTime-startTime)/1000);
+const durStr=Math.floor(dur/60)+'м '+dur%60+'с';
+resDetails.textContent=`${correct} из ${QUESTIONS.length} правильно · Длительность: ${durStr}`;
+
+/* Review */
+let rhtml='';
+QUESTIONS.forEach((q,i)=>{
+const ok=answers[i]===q.correctIndex;
+rhtml+=`<div class="review-item ${ok?'ok':'nok'}">
+<div class="ri-q">${i+1}. ${q.question}</div>
+<div class="ri-a">${ok?'✔':'✘'} Ваш ответ: <strong>${answers[i]>=0?q.options[answers[i]]:'— нет —'}</strong>`;
+if(!ok)rhtml+=`<br>Правильно: <strong>${q.options[q.correctIndex]}</strong>`;
+rhtml+=`</div></div>`;
+});
+reviewList.innerHTML=rhtml;
+
+/* Store for cert */
+window._certData={name:studentName,date:startTime,correct,total:QUESTIONS.length,pct,passed,dur:durStr,durSec:dur};
+}
+
+/* ── Certificate ── */
+showCertBtn.addEventListener('click',showCert);
+closeCertBtn.addEventListener('click',()=>certModal.classList.remove('active'));
+certModal.addEventListener('click',e=>{if(e.target===certModal)certModal.classList.remove('active');});
+
+function showCert(){
+const d=window._certData;if(!d)return;
+$('certName').textContent=d.name;
+$('certDate').textContent=d.date.toLocaleDateString('de-DE');
+$('certTime').textContent=d.date.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+$('certDuration').textContent=d.dur;
+$('certCorrect').textContent=d.correct+' / '+d.total;
+$('certPercent').textContent=d.pct+' %';
+const res=$('certResult');
+res.className='cert-result '+(d.passed?'pass':'fail');
+$('certStatus').textContent=d.passed?'СДАНО':'НЕ СДАНО';
+$('certGenDate').textContent=new Date().toLocaleDateString('de-DE');
+certModal.classList.add('active');
+}
+
+/* ── Retry ── */
+retryBtn.addEventListener('click',()=>{
+resultScreen.classList.add('hidden');
+loginScreen.classList.remove('hidden');
+nameInput.value=studentName;
+startBtn.disabled=false;
+});
+
+})();
+</script>
+</body>
+</html>
