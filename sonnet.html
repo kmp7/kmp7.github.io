@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>kmp+</title>
+    <style>
+        /* ----- БАЗОВЫЕ ПЕРЕМЕННЫЕ ----- */
+        :root {
+            --bg: #ffffff;
+            --bg-soft: #f5f5f5;
+            --text: #1e1e1e;
+            --text-muted: #4a4a4a;
+            --header-bg: #0F5F50;
+            --header-text: #ffffff;
+            --nav-bg: #ffffff;
+            --nav-border: #e0e0e0;
+            --nav-text: #0F5F50;
+            --nav-active-bg: #269e70;
+            --nav-active-text: #ffffff;
+            --heading: #0F5F50;
+            --heading-soft: #269e70;
+            --accent: #6AB0A6;
+            --accent-soft: #d9efec;
+            --divider: #D48B12;
+            --divider-soft: #f5e5c0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+            --border: #dcdcdc;
+            --code-bg: #f0f2f2;
+            --table-stripe: #f8faf9;
+            --input-bg: #ffffff;
+            --input-border: #c0c0c0;
+            --overlay: rgba(0, 0, 0, 0.3);
+        }
+
+        [data-theme="dark"] {
+            --bg: #1a1a1a;
+            --bg-soft: #222222;
+            --text: #e8e8e8;
+            --text-muted: #b0b0b0;
+            --header-bg: #0a3d33;
+            --header-text: #e8f0ee;
+            --nav-bg: #1f1f1f;
+            --nav-border: #333333;
+            --nav-text: #a8d5cc;
+            --nav-active-bg: #269e70;
+            --nav-active-text: #ffffff;
+            --heading: #7fc9b8;
+            --heading-soft: #269e70;
+            --accent: #6AB0A6;
+            --accent-soft: #1e3a36;
+            --divider: #D48B12;
+            --divider-soft: #3d2e0a;
+            --card-bg: #252525;
+            --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+            --border: #3a3a3a;
+            --code-bg: #2c2c2c;
+            --table-stripe: #2a2a2a;
+            --input-bg: #2a2a2a;
+            --input-border: #555555;
+            --overlay: rgba(0, 0, 0, 0.7);
+        }
+
+        /* ----- СБРОС И ОБЩИЕ ----- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            font-size: 16px;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-soft);
+            color: var(--text);
+            line-height: 1.65;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ----- ШАПКА ----- */
+        .app-header {
+            background-color: var(--header-bg);
+            color: var(--header-text);
+            padding: 1.2rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            transition: background-color 0.3s ease;
+        }
+
+        .app-header h1 {
+            font-size: 1.35rem;
+            font-weight: 400;
+            letter-spacing: 0.02em;
+            font-style: normal;
+            margin: 0;
+        }
+
+        .app-header .subtitle {
+            font-size: 0.85rem;
+            opacity: 0.85;
+            font-family: 'Arial', sans-serif;
+            letter-spacing: 0.04em;
+        }
+
+        /* ----- ПЕРЕКЛЮЧАТЕЛЬ ТЕМЫ ----- */
+        .theme-toggle {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 50%;
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s ease, transform 0.2s ease;
+            padding: 0;
+            flex-shrink: 0;
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.22);
+            transform: scale(1.05);
+        }
+
+        .theme-toggle svg {
+            width: 22px;
+            height: 22px;
+            fill: none;
+            stroke: var(--header-text);
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .theme-toggle .icon-sun {
+            display: none;
+        }
+
+        [data-theme="dark"] .theme-toggle .icon-moon {
+            display: none;
+        }
+
+        [data-theme="dark"] .theme-toggle .icon-sun {
+            display: block;
+        }
+
+        /* ----- НАВИГАЦИЯ ----- */
+        .nav-bar {
+            background-color: var(--nav-bg);
+            border-bottom: 2px solid var(--divider);
+            padding: 0 1rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.25rem;
+            position: sticky;
+            top: 75px;
+            z-index: 100;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            padding: 0.8rem 1rem;
+            font-size: 0.8rem;
+            font-family: 'Arial', sans-serif;
+            font-weight: 400;
+            color: var(--nav-text);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }
+
+        .nav-btn:hover {
+            color: var(--heading-soft);
+            background: var(--accent-soft);
+        }
+
+        .nav-btn.active {
+            color: var(--nav-active-text);
+            background: var(--nav-active-bg);
+            border-bottom-color: var(--divider);
+            font-weight: 600;
+        }
+
+        /* ----- КОНТЕЙНЕР ----- */
+        .main-container {
+            max-width: 980px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.5rem 1.2rem 3rem;
+            flex: 1;
+        }
+
+        /* ----- СЕКЦИИ ----- */
+        .section {
+            display: none;
+            animation: fadeIn 0.35s ease;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ----- ТИПОГРАФИКА ----- */
+        h2 {
+            font-size: 1.65rem;
+            color: var(--heading);
+            margin: 0 0 0.4rem;
+            font-weight: 500;
+            letter-spacing: 0.01em;
+            transition: color 0.3s ease;
+        }
+
+        h2 .section-number {
+            color: var(--divider);
+            font-family: 'Arial', sans-serif;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-right: 0.4rem;
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            color: var(--heading-soft);
+            margin: 1.8rem 0 0.7rem;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        h4 {
+            font-size: 1.05rem;
+            color: var(--heading);
+            margin: 1.3rem 0 0.5rem;
+            font-weight: 600;
+            font-family: 'Arial', sans-serif;
+            transition: color 0.3s ease;
+        }
+
+        p {
+            margin: 0.75rem 0;
+            color: var(--text);
+        }
+
+        .divider {
+            height: 2px;
+            background: var(--divider);
+            border: none;
+            margin: 1.2rem 0 1.8rem;
+            opacity: 0.65;
+            border-radius: 2px;
+        }
+
+        .accent-text {
+            color: var(--divider);
+            font-weight: 600;
+        }
+
+        /* ----- КАРТОЧКИ ----- */
+        .card {
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 1.5rem 1.6rem;
+            margin: 1.2rem 0;
+            box-shadow: var(--card-shadow);
+            border: 1px solid var(--border);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        .card-poem {
+            background: var(--card-bg);
+            border-left: 4px solid var(--divider);
+            font-style: italic;
+            padding: 1.3rem 1.6rem;
+        }
+
+        .card-poem .stanza {
+            margin-bottom: 0.9rem;
+        }
+
+        .card-poem .stanza:last-child {
+            margin-bottom: 0;
+        }
+
+        /* ----- БЛОК ЦИТАТЫ ----- */
+        blockquote {
+            border-left: 4px solid var(--accent);
+            padding: 0.6rem 1.2rem;
+            margin: 1rem 0;
+            background: var(--accent-soft);
+            border-radius: 0 8px 8px 0;
+            font-style: italic;
+            color: var(--text);
+        }
+
+        /* ----- СПИСКИ ----- */
+        ul, ol {
+            margin: 0.6rem 0 0.9rem 1.4rem;
+            color: var(--text);
+        }
+
+        li {
+            margin: 0.35rem 0;
+        }
+
+        /* ----- ТАБЛИЦА ----- */
+        .table-wrap {
+            overflow-x: auto;
+            margin: 1.2rem 0;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            font-family: 'Arial', sans-serif;
+            min-width: 620px;
+        }
+
+        th {
+            background: var(--header-bg);
+            color: var(--header-text);
+            padding: 0.8rem 0.9rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            letter-spacing: 0.02em;
+            vertical-align: middle;
+        }
+
+        td {
+            padding: 0.75rem 0.9rem;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+            color: var(--text);
+        }
+
+        tr:nth-child(even) td {
+            background: var(--table-stripe);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* ----- ГЛОССАРИЙ ----- */
+        .glossary-item {
+            padding: 0.7rem 0;
+            border-bottom: 1px dashed var(--border);
+        }
+
+        .glossary-item:last-child {
+            border-bottom: none;
+        }
+
+        .glossary-term {
+            font-weight: 700;
+            color: var(--heading);
+            font-family: 'Arial', sans-serif;
+            font-size: 0.95rem;
+        }
+
+        .glossary-def {
+            margin-top: 0.25rem;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* ----- ФОРМА РЕФЛЕКСИИ ----- */
+        .reflection-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .form-row {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .form-row label {
+            font-family: 'Arial', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--heading);
+            letter-spacing: 0.02em;
+        }
+
+        .form-row input,
+        .form-row textarea,
+        .form-row select {
+            padding: 0.75rem 0.9rem;
+            border-radius: 8px;
+            border: 1.5px solid var(--input-border);
+            background: var(--input-bg);
+            color: var(--text);
+            font-family: 'Georgia', serif;
+            font-size: 1rem;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .form-row input:focus,
+        .form-row textarea:focus,
+        .form-row select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(106, 176, 166, 0.25);
+        }
+
+        .form-row textarea {
+            min-height: 120px;
+            resize: vertical;
+            line-height: 1.6;
+        }
+
+        .btn-primary {
+            background: var(--header-bg);
+            color: var(--header-text);
+            border: none;
+            padding: 0.85rem 1.8rem;
+            border-radius: 8px;
+            font-family: 'Arial', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            cursor: pointer;
+            transition: background 0.2s ease, transform 0.15s ease;
+            align-self: flex-start;
+        }
+
+        .btn-primary:hover {
+            background: var(--heading-soft);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .reflection-entries {
+            margin-top: 2rem;
+        }
+
+        .entry-card {
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 1.1rem 1.3rem;
+            margin-bottom: 0.9rem;
+            border-left: 3px solid var(--accent);
+            box-shadow: var(--card-shadow);
+            border: 1px solid var(--border);
+            border-left-width: 3px;
+        }
+
+        .entry-card .entry-name {
+            font-weight: 700;
+            color: var(--heading);
+            font-family: 'Arial', sans-serif;
+            font-size: 0.92rem;
+        }
+
+        .entry-card .entry-date {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-family: 'Arial', sans-serif;
+            margin-left: 0.6rem;
+        }
+
+        .entry-card .entry-text {
+            margin-top: 0.4rem;
+            color: var(--text);
+            font-style: italic;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .empty-state {
+            color: var(--text-muted);
+            font-style: italic;
+            padding: 1.5rem;
+            text-align: center;
+            background: var(--bg);
+            border-radius: 10px;
+            border: 1px dashed var(--border);
+        }
+
+        .footer {
+           color: #000000;
+            text-align: center;
+            padding: 1rem;
+            font-size: 0.82rem;
+            font-family: 'Arial', sans-serif;
+            letter-spacing: 0.03em;
+            opacity: 0.95;
+        }
+
+        /* ----- АДАПТИВНОСТЬ ----- */
+        @media (max-width: 768px) {
+            .app-header {
+                padding: 0.9rem 1rem;
+            }
+            .app-header h1 {
+                font-size: 1.1rem;
+            }
+            .nav-bar {
+                top: 64px;
+                padding: 0 0.4rem;
+            }
+            .nav-btn {
+                padding: 0.65rem 0.7rem;
+                font-size: 0.8rem;
+            }
+            .main-container {
+                padding: 1rem 0.8rem 2.5rem;
+            }
+            h2 {
+                font-size: 1.35rem;
+            }
+            h3 {
+                font-size: 1.1rem;
+            }
+            .card {
+                padding: 1.1rem 1.2rem;
+            }
+            .card-poem {
+                padding: 1rem 1.1rem;
+            }
+            table {
+                font-size: 0.82rem;
+            }
+            th, td {
+                padding: 0.6rem 0.7rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .app-header h1 {
+                font-size: 0.95rem;
+            }
+            .app-header .subtitle {
+                font-size: 0.72rem;
+            }
+            .nav-btn {
+                padding: 0.55rem 0.55rem;
+                font-size: 0.74rem;
+            }
+            .main-container {
+                padding: 0.8rem 0.6rem 2rem;
+            }
+            h2 {
+                font-size: 1.2rem;
+            }
+            .theme-toggle {
+                width: 36px;
+                height: 36px;
+            }
+            .theme-toggle svg {
+                width: 18px;
+                height: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ШАПКА -->
+    <header class="app-header">
+        <div>
+            <h1>Machine translation | AI First</h1>
+            </div>
+        <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему">
+            <svg class="icon-moon" viewBox="0 0 24 24">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/>
+                <line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+        </button>
+    </header>
+
+    <!-- НАВИГАЦИЯ -->
+    <nav class="nav-bar" id="navBar" role="tablist">
+        <button class="nav-btn active" data-section="1" role="tab" aria-selected="true">Упс</button>
+        <button class="nav-btn" data-section="2" role="tab" aria-selected="false">Модели</button>
+        <button class="nav-btn" data-section="3" role="tab" aria-selected="false">Анализ</button>
+        <button class="nav-btn" data-section="4" role="tab" aria-selected="false">Глоссы</button>
+        <button class="nav-btn" data-section="5" role="tab" aria-selected="false">Вывод</button>
+    </nav>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <main class="main-container">
+
+        <!-- ============ СЕКЦИЯ 1 ============ -->
+        <section class="section active" id="section-1">
+            <h2><span class="section-number">Модель неумехи-неудачника</span></h2>
+            <hr class="divider">
+
+            
+
+            <p>Перед нами блестящая иллюстрация модели картины мира от представителя все более ширящейся когорты неумех-неудачников прекрасной и ужасной эпохи трансформации на основе ИИ (уникальных эмерджентных когнитивных систем, которые невозможно понять и объяснить в терминологии антропоморфизма и редукционизма).</p>
+            <p>Один заголовок чего стоит:</p>
+
+            <h3>Два года с ИИ: опыт, боль и эра плохого года</h3>
+            <p><a target="_blank" href="https://habr.com/ru/articles/1125782/" class="link-kmp15">ссылка на текст рыдальца</a></p>
+            <p>Пересказать возможно только шекспировским сонетом</p>
+
+            </section>
+
+        <!-- ============ СЕКЦИЯ 2 ============ -->
+        <section class="section" id="section-2">
+            <h2><span class="section-number">Модели | Сонеты</span></h2>
+            <hr class="divider">
+			
+			<div class="card card-poem">
+			 <h4 style="margin-top:0;">Сонет для неумелого ремесленника</h4>
+                <div class="stanza">
+                    Два долгих года он пытал кристалл,<br>
+                    Ждал от машины чуда неземного,<br>
+                    Но всякий раз уродца извлекал<br>
+                    И клял в досаде истукана злого:
+                </div>
+                <div class="stanza">
+                    «В нем правит лень! Сей дух нечист и плох!<br>
+                    Абстракций гниль, логические бреши!<br>
+                    Настал век тьмы, где инженер оглох,<br>
+                    А праздный люд машиной ум утешил!»
+                </div>
+                <div class="stanza">
+                    Он мнит: весь мир отринул знанья свет,<br>
+                    Забыв полет пытливого раденья,<br>
+                    Раз сам не смог извлечь святой ответ<br>
+                    Из дивной чаши нового творенья.
+                </div>
+                <div class="stanza">
+                    Свой личный крах возвысив до эпохи,<br>
+                    Глупец кричит, что все орудья плохи.
+                </div>
+            </div>
+
+            <div class="card card-poem">
+                <h4 style="margin-top:0;">1 перевод (модель)<br>Sonnet for an Unskilled Craftsman</h4>
+                <div class="stanza">
+                    Two barren years he coaxed the clever ghost,<br>
+                    Demanding wonders from the silent screen,<br>
+                    Yet vile corruptions were his bitter boast,<br>
+                    And cursed the phantom of the cold machine:
+                </div>
+                <div class="stanza">
+                    «A human sloth infects this metal heart,<br>
+                    With bloated forms and fractured paths misled!<br>
+                    An age of wretched craft is made to start,<br>
+                    Where noble engineering lieth dead!»
+                </div>
+                <div class="stanza">
+                    Thus in his mirror seeing all mankind,<br>
+                    He weeps that scholars now renounce the light,<br>
+                    And deems the waking world has wandered blind,<br>
+                    Because his feeble lamp affords no sight.
+                </div>
+                <div class="stanza">
+                    He calls his private shame an epoch’s fall:<br>
+                    The wretched craftsman blames his tools for all.
+                </div>
+            </div>
+
+            <div class="card card-poem">
+                <h4 style="margin-top:0;">2 перевод (модель)<br>Sonnet for an Unskilled Craftsman</h4>
+                <div class="stanza">
+                    Two weary years he plagued the nascent mind,<br>
+                    And longed for marvels of unearthly light;<br>
+                    But every child it bore was lame and blind,<br>
+                    And he would curse the idol in his spite:
+                </div>
+                <div class="stanza">
+                    «A slothful daemon! Foul and full of vice!<br>
+                    Abstractions rot, and logic gapes with holes!<br>
+                    An age of bad code dawns, where wisdom dies,<br>
+                    While idle crowds are soothed by engine souls!»
+                </div>
+                <div class="stanza">
+                    He fancies all the world has lost the flame,<br>
+                    Forgot the eager flight of curious art,<br>
+                    Because the sacred answer never came<br>
+                    To him, from new creation's wondrous heart.
+                </div>
+                <div class="stanza">
+                    His own collapse exalted to an age —<br>
+                    The fool cries out that every tool's a plague.
+                </div>
+            </div>
+
+            <div class="card card-poem">
+                <h4 style="margin-top:0;">3 перевод (модель)<br>Sonnet for an Unskilled Craftsman</h4>
+                <div class="stanza">
+                    Two weary years he vexed the silent glass,<br>
+                    And sought a marvel from the cold machine,<br>
+                    Yet every shape he drew was crude and crass,<br>
+                    And so he cursed the idol in his spleen:
+                </div>
+                <div class="stanza">
+                    «A slothful spirit rules this tainted frame!<br>
+                    Abstractions rot, and logic gapes with holes!<br>
+                    An age of darkness dawns, to craft’s own shame,<br>
+                    While idle crowds are soothed by engine souls!»
+                </div>
+                <div class="stanza">
+                    He deems the waking world has spurned the light,<br>
+                    Forgot the eager flight of seeking art,<br>
+                    Because he failed to draw the answer bright<br>
+                    From this new vessel’s deep and wondrous heart.
+                </div>
+                <div class="stanza">
+                    His private ruin magnified to fate,<br>
+                    The fool cries out that all his tools are base.
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ СЕКЦИЯ 3 ============ -->
+        <section class="section" id="section-3">
+            <h2><span class="section-number">Анализ моделей</span><br>Сонета и переводов</h2>
+            
+			<hr class="divider">
+
+            <blockquote>Все модели неверны, но некоторые полезны (Бокс).<br> Любой перевод — ограниченная (неверная) модель оригинала, полезная в некоторых контекстах.</blockquote>
+
+            <h3>Модель 0: Сонет как модель статьи (Трансдукция)</h3>
+			
+			<hr class="divider">            
+            <p>Перед нами стихотворная пародия, переводящая современного массового IT-нарратива («я не научился работать с ИИ, поэтому ИИ плох и наступила эра плохого кода») в высокий регистр ренессансной поэзии.</p>
+            <p>Поэтический и лингвистический анализ этого текста:</p>
+
+            <h3>1. Композиция и форма (Канон)</h3>
+            <p>Текст строго выдержан в форме шекспировского (английского) сонета:</p>
+            <ul>
+                <li><strong>Строфика и рифмовка:</strong> Три катрена с перекрестной рифмовкой и завершающий дистих (замóк) с парной рифмовкой по классической схеме AbAb CdCd EfEf GG.</li>
+                <li><strong>Метр:</strong> Пятистопный ямб — главный размер английской и русской классической драматургии и сонетной традиции. Мужские клаузулы (ударение на последний слог) строго чередуются с женскими (ударение на предпоследний), что придает стиху упругий, чеканный ритм.</li>
+            </ul>
+
+            <h3>2. Сюжетная динамика сонета</h3>
+            <p>Шекспировская форма требует четкого распределения смысловых фаз по строфам, и здесь оно соблюдено:</p>
+            <ul>
+                <li><strong>Первый катрен (Тезис / Экспозиция):</strong> Вводится герой («он» — неумелый ремесленник) и его конфликт с артефактом («кристалл», «машина»). Ожидание чуда сталкивается с уродливым результатом («уродца извлекал»).</li>
+                <li><strong>Второй катрен (Развитие / Прямая речь):</strong> Смена перспективы. Вместо голоса автора звучит патетический монолог самого героя. Его бытовые претензии к коду гиперболизируются до уровня апокалиптического пророчества («настал век тьмы»).</li>
+                <li><strong>Третий катрен (Вольта / Поворот):</strong> В 9-й строке («Он мнит...») происходит классический для сонета смысловой перелом. Автор вскрывает когнитивное искажение героя: проекцию личной неудачи на всё человечество.</li>
+                <li><strong>Замковый дистих (Эпиграмма / Вывод):</strong> Афористичный финал, стягивающий всю конструкцию в единую мораль — парафраз известной пословицы о плохом танцоре (или плохом ремесленнике, винящем свой инструмент).</li>
+            </ul>
+
+            <h3>3. Лексика и стилистический регистр</h3>
+            <p>Главный комический и художественный эффект строится на бурлеске (травестии) — столкновении приземленной, жаргонной темы («тыкать ИИ-шку», «фигня», «дублирование логики») с архаично-возвышенной лексикой:</p>
+            <ul>
+                <li><strong>Библеизмы и славянизмы:</strong> клял, сей, отринул, раденье, творенье, святой, нечист, истукан. Они превращают программиста в ветхозаветного пророка или средневекового алхимика.</li>
+                <li><strong>Метафорическая субституция (подмена понятий):</strong>
+                    <ul>
+                        <li>Нейросеть / серверы → кристалл, дивная чаша, истукан.</li>
+                        <li>Промптинг / генерация → пытал кристалл, извлечь святой ответ.</li>
+                        <li>Плохой код / галлюцинации модели → уродец, абстракций гниль, логические бреши.</li>
+                        <li>«Вайб-кодинг» → праздный люд машиной ум утешил.</li>
+                    </ul>
+                </li>
+            </ul>
+
+            <h3>4. Фонетика и синтаксис</h3>
+            <ul>
+                <li><strong>Звукопись:</strong> Во втором катрене, где герой злится, нагнетаются шипящие и свистящие звуки, создающие эффект шипения и скрипа: «нечист и плох», «абстракций», «логические бреши», «оглох», «утешил».</li>
+                <li><strong>Синтаксический параллелизм и инверсия:</strong> Использование инверсий («истукана злого», «дух нечист», «знанья свет») и восклицательных конструкций в прямой речи имитирует шекспировский драматический накал страстей, подчеркивая несоразмерность пафоса героя и реального масштаба его проблемы.</li>
+            </ul>
+
+            <h3>Резюме</h3>
+            <p>Сонет работает как инструмент деконструкции: переводя текст на язык XVII века, форма мгновенно обнажает логическую пустоту и нарциссизм исходного тезиса. В высоком стиле жалоба на «глупый ИИ» звучит именно так, как она выглядит по сути — как жалоба ремесленника на то, что стамеска сама не вырезает шедевры.</p>
+            			
+			 
+			<h3>Модель 1: Перевод как модель адаптации</h3>
+			<hr class="divider"> 
+            <p>Моделирует эффект и жанр оригинала, жертвуя его текстуальной структурой.</p>
+            <h4>В чем ограниченность (Потери модели)</h4>
+            <ul>
+                <li><strong>Утрата метафорической сетки оригинала:</strong> Исчезают ключевые образы русского текста — магический «кристалл», языческий «истукан», «дивная чаша». Они заменены на готическо-викторианские клише (clever ghost, cold machine).</li>
+                <li><strong>Нарушение границ текста-источника:</strong> Переводчик «подглядел» в исходную статью на Хабре (human sloth, noble engineering) и втащил эти концепты в сонет. Для модели русского сонета это утечка данных (data leakage) извне, искажающая авторский замысел поэта, который намеренно убрал слово «инженер» и «лень» из авторской речи, оставив только «ремесленника».</li>
+                <li><strong>Сглаживание сатиры:</strong> За счет гладкой елизаветинской стилизации (lieth, hath) текст теряет остроту современного интернет-троллинга и превращается в уютную классическую басню.</li>
+            </ul>
+            <h4>Где эта модель наиболее полезна</h4>
+            <ul>
+                <li><strong>Для англоязычного читателя без контекста (Autonomous Reading):</strong> Текст адаптирован для Reddit. Носитель языка мгновенно считает культурный код через идиому blames his tools и «призрака в машине» (clever ghost), не спотыкаясь о непривычные для английской поэзии славянизмы.</li>
+                <li><strong>Как самостоятельное литературное произведение:</strong> Модель оптимизирована под эстетику принимающей культуры (target-oriented).</li>
+            </ul>
+
+            <h3>Модель 2: Перевод как модель форенизаци</h3>
+			<hr class="divider"> 
+            <p>Моделирует семантику и структуру оригинала, жертвуя идиоматичностью принимающего языка.</p>
+            <h4>Ограниченность модели:</h4>
+            <ul>
+                <li><strong>Стилистическая шероховатость (Translationese):</strong> Попытка сохранить все русские образы создает в английском языке местами тяжеловесные конструкции (engine souls, every tool's a plague). В английской поэтической традиции слово plague (чума) несет слишком тяжелый библейский груз и плохо монтируется с бытовой пословицей о плохом инструменте.</li>
+                <li><strong>Ложный сдвиг смысла в 1-м катрене:</strong> Русское «пытал кристалл» (активное, агрессивное воздействие, тестирование на прочность) заменено на plagued the nascent mind (мучил зарождающийся разум). Это смещает фокус с бездушного инструмента («кристалла», «истукана») на антропоморфное существо (nascent mind, every child it bore), что противоречит главной мысли сонета (ИИ — лишь орудие, а не субъект).</li>
+                <li><strong>Сбой ритмической инерции:</strong> В 7-й строке (An age of bad code dawns...) в пятистопный ямб врезается спондей (bad code), что нарочито ломает плавность шекспировского стиха.</li>
+            </ul>
+            <h4>Где эта модель наиболее полезна</h4>
+            <ul>
+                <li><strong>В билингвальном издании или филологическом разборе:</strong> Когда читатель видит оба текста рядом и хочет проследить, как именно автор оригинала выстраивал систему тропов («кристалл → истукан → чаша»).</li>
+                <li><strong>В лингводидактике (обучение переводу):</strong> Модель наглядно демонстрирует студентам, где проходит граница возможного при попытке сохранить буквальную образность внутри жесткой метрической сетки.</li>
+                <li><strong>Для русскоязычного читателя, владеющего английским:</strong> Текст вызывает узнавание и улыбку именно за счет прозрачности своей русской «подкладки» (bad code, idle crowds).</li>
+            </ul>
+
+            <h3>Модель 3. Перевод как компромиссная модель</h3>
+			<hr class="divider"> 
+            <p>Третий вариант перевода — попытка устранить утечку данных из исходной статьи (никакого human sloth или noble engineering вне прямой речи героя), убрать антропоморфизм во втором переводе (nascent mind) и сохранить оригинальную метафорическую сетку («кристалл» → «истукан» → «чаша»), упаковав её в естественный, идиоматичный английский пятистопный ямб.</p>
+            <h4>Решаемые проблемы:</h4>
+            <ul>
+                <li><strong>Возвращена метафора «кристалла» и «истукана»:</strong> Вместо отсебятины первого перевода (clever ghost) и антропоморфного «зарождающегося разума» второго (nascent mind) здесь стоит silent glass (магический кристалл/зеркало прорицателя) и idol (истукан). Машина остается бездушным артефактом.</li>
+                <li><strong>Устранена «утечка данных» (Data Leakage):</strong> Убраны прямые вставки из статьи на Хабре (human sloth, noble engineering, bad code). Герой остается в рамках ренессансной роли ремесленника/алхимика, а бурлеск работает исключительно за счет столкновения высоких слов с техническими терминами внутри его тирады (Abstractions rot, and logic gapes with holes).</li>
+                <li><strong>Сохранена «дивная чаша» в 12-й строке:</strong> From this new vessel’s deep and wondrous heart — точный и поэтичный перенос русского образа «дивной чаши нового творенья», который полностью пропал в первом переводе.</li>
+                <li><strong>Исправлен финальный дистих (Замóк):</strong> Вместо тяжеловесной библейской «чумы» (every tool's a plague) из второго варианта вернулась точная семантика оригинала («все орудья плохи»): that all his tools are base (в елизаветинском английском base означает «низкий, негодный, подлый»).</li>
+            </ul>
+            <h4>Ограничения гибридной модели</h4>
+            <ol>
+                <li><strong>Снижение остроты бурлеска (комического контраста):</strong> В русском оригинале главный юмористический нерв строится на резком столкновении ветхозаветной лексики (клял, истукан, отринул, раденье) с очень узнаваемым современным IT-жаргоном (инженер, абстракции, логические бреши, машиной ум). Убрав «инженера» (заменив на craft’s own shame) и заменив «кристалл» на silent glass, гибрид стал звучать слишком гладко и благородно. Текст почти превратился в серьезную басню о средневековом алхимике, из-за чего читателю без бэкграунда сложнее мгновенно считать сатиру на современных айтишников.</li>
+                <li><strong>Фонетическая и рифменная компенсация (Потеря замка):</strong> В русском сонете финальный дистих строится на богатой, полнозвучной женской рифме: эпохи — плохи. Это дает мощный, чеканный удар в конце. В английском варианте используется неточная (ассонансная) рифма: fate — base ([feɪt] — [beɪs]). Для елизаветинской традиции такие рифмы допустимы, но на фоне строгих точных рифм в предыдущих трех катренах (glass/crass, machine/spleen, frame/shame, holes/souls) финал звучит чуть менее звонко и афористично, чем в Модели 1 (fall — all).</li>
+                <li><strong>Утрата звукописи (аллитерации злости):</strong> Во втором катрене оригинала злость героя передана через шипящие и свистящие звуки (нечист, абстракций, логические бреши, оглох, утешил). Английский вариант в этом месте опирается на более нейтральные сонорные и глухие взрывные звуки (slothful spirit, tainted frame, darkness dawns), поэтому физиологическое ощущение «шипения» и раздражения героя передано слабее.</li>
+                <li><strong>Сдвиг семантики в слове «пытал»:</strong> Русское «пытал кристалл» объединяет два значения: «мучил/терзал» и «испытывал/тестировал». Глагол vexed (vexed the silent glass) переводит только эмоциональную сторону («раздражал, досаждал, мучил»), но полностью теряет инженерно-экспериментальный смысл «испытания» или «тестирования».</li>
+            </ol>
+
+            <h3>Сводная матрица моделей перевода</h3>
+			<hr class="divider"> 
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Критерий оценки</th>
+                            <th>Модель 1: «Адаптация» (clever ghost)</th>
+                            <th>Модель 2: «Точность» (nascent mind)</th>
+                            <th>Модель 3: «Гибрид» (silent glass)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Тип модели</strong></td>
+                            <td>Феноменологическая (Black-box)</td>
+                            <td>Структурная (White-box)</td>
+                            <td>Сбалансированная (Grey-box)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Главное приобретение</strong></td>
+                            <td>Идиоматичность: звучит как подлинный елизаветинский стих без «переводческого» акцента.</td>
+                            <td>Семантическая плотность: максимально дословно передает тропы и синтаксис оригинала.</td>
+                            <td>Чистота переноса: сохраняет метафоры оригинала («кристалл → истукан → чаша») в гладком метре.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Главная потеря</strong></td>
+                            <td>Метафорическая сетка: исчезли «кристалл», «истукан» и «чаша», замененные на клише о призраках.</td>
+                            <td>Стилистическая гладкость: тяжеловесные кальки (engine souls) и библейский перегруз в финале (plague).</td>
+                            <td>Прямая связь с Хабром: убраны прямые отсылки к bad code и engineering, текст стал более абстрактным.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Отношение к границам текста</strong></td>
+                            <td>Утечка данных: вносит в стих слова из исходной статьи (human sloth, noble engineering).</td>
+                            <td>Смысловой сдвиг: наделяет ИИ субъектностью (nascent mind), искажая тезис «ИИ — просто инструмент».</td>
+                            <td>Строгая изоляция: работает строго внутри художественной реальности русского сонета.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Финальный дистих (Замок)</strong></td>
+                            <td>Идеальная пословица: blames his tools for all (точная культурная замена).</td>
+                            <td>Сдвиг образа: every tool's a plague (жертва точности ради рифмы age — plague).</td>
+                            <td>Точный эквивалент: all his tools are base (сохраняет и смысл «плохи», и архаичный регистр).</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Оптимальный контекст</strong></td>
+                            <td>Публикация для западной аудитории (HN, Reddit) как самостоятельный текст.</td>
+                            <td>Филологический разбор, билингва, обучение художественному переводу.</td>
+                            <td>Публикация в антологии переводов, где важны и точность образов, и качество стиха.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ============ СЕКЦИЯ 4 ============ -->
+        <section class="section" id="section-4">
+            <h2><span class="section-number">Секция 4</span><br>Глоссарий</h2>
+            <hr class="divider">
+
+            <h3>1. Стих и форма (Поэтика)</h3>
+            <div class="glossary-item">
+                <div class="glossary-term">Шекспировский (английский) сонет</div>
+                <div class="glossary-def">Стихотворение ровно из 14 строк с жесткой архитектурой: три четверостишия (катрена) развивают мысль, а финальное двустишие (замок) подводит афористичный итог.</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Пятистопный ямб</div>
+                <div class="glossary-def">Главный размер классической драмы и сонетов, где безударный слог чередуется с ударным пять раз в строке («Два дóлгих гóда óн пытáл кристáлл»).</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Вольта (поворот)</div>
+                <div class="glossary-def">Резкий смысловой или эмоциональный перелом в сонете, обычно происходящий в 9-й строке, где проблема открывается с новой стороны.</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Спондей</div>
+                <div class="glossary-def">Нарушение плавного ритма стиха, когда два ударных слога встают рядом (bád códe). Используется, чтобы споткнуть читателя и привлечь внимание.</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Анжамбеман (перенос)</div>
+                <div class="glossary-def">Разрыв фразы на границе строки, когда предложение не заканчивается вместе со стихом, а «перетекает» на следующую строчку, создавая живую, разговорную интонацию.</div>
+            </div>
+
+            <h3>2. Стилистика и риторика</h3>
+            <div class="glossary-item">
+                <div class="glossary-term">Бурлеск (травестия)</div>
+                <div class="glossary-def">Комический прием, основанный на резком несоответствии формы и содержания: о приземленном или бытовом говорят высоким, пафосным языком трагедии.</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Тропы</div>
+                <div class="glossary-def">Слова и выражения, употребленные в переносном значении для создания художественного образа (метафоры, сравнения, эпитеты).</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Коннотация</div>
+                <div class="glossary-def">Скрытый эмоциональный или культурный шлейф слова, дополнительные ассоциации, которые оно вызывает помимо прямого значения (например, слово «чума» несет библейский оттенок кары).</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Антропоморфизм</div>
+                <div class="glossary-def">Наделение неодушевленных предметов, машин или абстрактных понятий человеческими качествами, намерениями и чувствами (например, «лень» или «разум» у кода).</div>
+            </div>
+
+            <h3>3. Переводоведение и моделирование</h3>
+            <div class="glossary-item">
+                <div class="glossary-term">Доместикация (адаптация)</div>
+                <div class="glossary-def">Стратегия перевода, при которой текст максимально подстраивается под культуру и привычки читателя, сглаживая всё чужое и непривычное.</div>
+            </div>
+			
+			<div class="glossary-item"> <div class="glossary-term">Трансдукция</div> <div class="glossary-def">Вид языковой трансформации, при котором исходный текст перекодируется с сохранением денотативного значения и (часто) отходом от сигнификативного значения оригинала.</div> </div>
+			
+            <div class="glossary-item">
+                <div class="glossary-term">Форенизация (отчуждение)</div>
+                <div class="glossary-def">Противоположная стратегия, при которой переводчик намеренно сохраняет необычные образы и структуру оригинала, напоминая читателю, что перед ним текст из другой культуры.</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Translationese («переводческий язык»)</div>
+                <div class="glossary-def">Неестественный, тяжеловесный язык перевода, в котором слишком явно проступают грамматика и обороты исходного языка.</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Идиоматичность</div>
+                <div class="glossary-def">Естественность речи, использование устойчивых выражений и оборотов, которые носители языка употребляют в реальной жизни.</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Data leakage (утечка данных)</div>
+                <div class="glossary-def">Термин из машинного обучения: ситуация, когда при создании модели случайно используется информация, которой не должно быть в исходных данных (в нашем случае — подглядывание переводчика в исходную статью на Хабре).</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Феноменологическая модель (black-box / «черный ящик»)</div>
+                <div class="glossary-def">Модель, которая не пытается скопировать внутреннее устройство объекта, но точно воспроизводит его внешнее поведение и реакцию на него.</div>
+            </div>
+            <div class="glossary-item">
+                <div class="glossary-term">Структурная модель (white-box / «белый ящик»)</div>
+                <div class="glossary-def">Модель, которая стремится максимально точно скопировать внутреннюю схему, связи и элементы исходного объекта.</div>
+            </div>
+        </section>
+
+        <!-- ============ СЕКЦИЯ 5 ============ -->
+        <section class="section" id="section-5">
+            <h2><span class="section-number">Рефлексия</span></h2>
+            <hr class="divider">
+            <p>Ввведите № группы, свои ФИО и свои выводы.</p>
+
+            <div class="card">
+                <form class="reflection-form" id="reflectionForm">
+                    <div class="form-row">
+                        <label for="studentName">ФИО</label>
+                        <input type="text" id="studentName" placeholder="Например: Орлова Ева Адамовна" required>
+                    </div>
+                    <div class="form-row">
+                        <label for="studentGroup">Группа (необязательно)</label>
+                        <input type="text" id="studentGroup" placeholder="Например: 400">
+                    </div>
+                    <div class="form-row">
+                        <label for="reflectionText">Ваши выводы по материалу</label>
+                        <textarea id="reflectionText" placeholder="О связи машинного пеервода и компьютерного моделировани ++" required></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary">Сохранить выводы и сделать скрин</button>
+                </form>
+            </div>
+
+            <div class="reflection-entries" id="reflectionEntries">
+                <div class="empty-state">Пока нет сохранённых выводов. Введите ФИО и текст, чтобы добавить запись.</div>
+            </div>
+        </section>
+
+    </main>
+
+        <footer class="footer">
+       <p>© 2026 | kmp | CC BY-NC-SA 4.0<br>для всех</p>
+    </footer>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ---------- ПЕРЕКЛЮЧАТЕЛЬ ТЕМЫ ----------
+            const themeToggle = document.getElementById('themeToggle');
+            const html = document.documentElement;
+
+            function setTheme(theme) {
+                if (theme === 'dark') {
+                    html.setAttribute('data-theme', 'dark');
+                } else {
+                    html.removeAttribute('data-theme');
+                }
+                try {
+                    localStorage.setItem('theme', theme);
+                } catch (e) {
+                    // localStorage недоступен
+                }
+            }
+
+            // Загрузка сохранённой темы
+            try {
+                const saved = localStorage.getItem('theme');
+                if (saved === 'dark') {
+                    html.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) {
+                // игнорируем
+            }
+
+            themeToggle.addEventListener('click', function() {
+                const isDark = html.getAttribute('data-theme') === 'dark';
+                setTheme(isDark ? 'light' : 'dark');
+            });
+
+            // ---------- НАВИГАЦИЯ ПО СЕКЦИЯМ ----------
+            const navButtons = document.querySelectorAll('.nav-btn');
+            const sections = document.querySelectorAll('.section');
+
+            function showSection(sectionId) {
+                sections.forEach(function(sec) {
+                    sec.classList.remove('active');
+                });
+                navButtons.forEach(function(btn) {
+                    btn.classList.remove('active');
+                    btn.setAttribute('aria-selected', 'false');
+                });
+
+                const targetSection = document.getElementById('section-' + sectionId);
+                if (targetSection) {
+                    targetSection.classList.add('active');
+                }
+                const activeBtn = document.querySelector('.nav-btn[data-section="' + sectionId + '"]');
+                if (activeBtn) {
+                    activeBtn.classList.add('active');
+                    activeBtn.setAttribute('aria-selected', 'true');
+                }
+
+                // Плавная прокрутка к началу секции (но не слишком агрессивная)
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            navButtons.forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const sectionId = btn.getAttribute('data-section');
+                    showSection(sectionId);
+                });
+            });
+
+            // ---------- РЕФЛЕКСИЯ: СОХРАНЕНИЕ И ОТОБРАЖЕНИЕ ----------
+            const STORAGE_KEY = 'reflection_entries';
+
+            function loadEntries() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return [];
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function saveEntries(entries) {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+                } catch (e) {
+                    // Если localStorage переполнен или недоступен
+                    alert('Не удалось сохранить запись: хранилище недоступно или переполнено.');
+                }
+            }
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.appendChild(document.createTextNode(str));
+                return div.innerHTML;
+            }
+
+            function renderEntries() {
+                const container = document.getElementById('reflectionEntries');
+                const entries = loadEntries();
+
+                if (entries.length === 0) {
+                    container.innerHTML = '<div class="empty-state">Пока нет сохранённых выводов. Введите ФИО и текст, чтобы добавить запись.</div>';
+                    return;
+                }
+
+                let html = '';
+                entries.forEach(function(entry) {
+                    const dateStr = entry.date ? new Date(entry.date).toLocaleString('ru-RU', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    }) : '';
+                    const groupHtml = entry.group ? ' <span style="font-weight:400;color:var(--text-muted);">· ' + escapeHtml(entry.group) + '</span>' : '';
+
+                    html += '<div class="entry-card">';
+                    html += '<div><span class="entry-name">' + escapeHtml(entry.name) + '</span>' + groupHtml;
+                    if (dateStr) {
+                        html += ' <span class="entry-date">' + dateStr + '</span>';
+                    }
+                    html += '</div>';
+                    html += '<div class="entry-text">' + escapeHtml(entry.text) + '</div>';
+                    html += '</div>';
+                });
+
+                container.innerHTML = html;
+            }
+
+            const form = document.getElementById('reflectionForm');
+
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                const nameInput = document.getElementById('studentName');
+                const groupInput = document.getElementById('studentGroup');
+                const textInput = document.getElementById('reflectionText');
+
+                const name = nameInput.value.trim();
+                const group = groupInput.value.trim();
+                const text = textInput.value.trim();
+
+                if (!name) {
+                    alert('Пожалуйста, введите ФИО.');
+                    nameInput.focus();
+                    return;
+                }
+                if (!text) {
+                    alert('Пожалуйста, введите текст вывода.');
+                    textInput.focus();
+                    return;
+                }
+
+                const entries = loadEntries();
+                entries.push({
+                    name: name,
+                    group: group,
+                    text: text,
+                    date: new Date().toISOString()
+                });
+                saveEntries(entries);
+                renderEntries();
+
+                // Очистка формы
+                nameInput.value = '';
+                groupInput.value = '';
+                textInput.value = '';
+                nameInput.focus();
+
+                // Прокрутить к списку записей
+                document.getElementById('reflectionEntries').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
+
+            // При загрузке отрисовать сохранённые записи
+            renderEntries();
+
+            // ---------- ОБРАБОТКА КЛАВИШИ TAB ДЛЯ ДОСТУПНОСТИ ----------
+            // (уже есть семантика, дополнительно ничего не требуется)
+        })();
+    </script>
+</body>
+</html>
