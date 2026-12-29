@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kmp+</title>
+<meta name="description" content="Стихотворение в манере Владимира Маяковского о пещерном человеке эпохи ИИ и диагностический тест личного интеллектуального харнесса.">
+<meta name="theme-color" content="#0F5F50">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('caveman-theme'); } catch (e) {}
+  if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<style>
+:root {
+  --bg: #ffffff;
+  --bg-2: #f5f5f5;
+  --header: #0F5F50;
+  --h1: #0F5F50;
+  --h2: #269e70;
+  --act: #6AB0A6;
+  --act-hover: #7fc0b6;
+  --act-ink: #062a24;
+  --amber: #D48B12;
+  --ink: #1d2b27;
+  --ink-2: #475953;
+  --line: #d9dfdc;
+  --art-bg: #ffffff;
+  --art-1: #0F5F50;
+  --art-2: #269e70;
+  --art-3: #6AB0A6;
+  --art-dark: #07281f;
+  --art-paper: #f5f5f5;
+  --art-beam: #f3e3c4;
+  --serif: "PT Serif", Georgia, "Noto Serif", "Times New Roman", serif;
+  --sans: "PT Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --step: clamp(1.05rem, 4.2vw, 3rem);
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #101917;
+  --bg-2: #17231f;
+  --header: #0b4a3e;
+  --h1: #93d6c4;
+  --h2: #4fc096;
+  --act: #6AB0A6;
+  --act-hover: #82c4ba;
+  --act-ink: #06201b;
+  --amber: #D9972a;
+  --ink: #e5ece9;
+  --ink-2: #adbdb7;
+  --line: #2f403a;
+  --art-bg: #1c2b26;
+  --art-1: #17705f;
+  --art-2: #2fa87a;
+  --art-3: #7fc3b8;
+  --art-dark: #081411;
+  --art-paper: #e9efec;
+  --art-beam: #3d3219;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 1.0625rem; line-height: 1.6; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
+svg { display: block; max-width: 100%; }
+button, input { font: inherit; color: inherit; }
+a { color: var(--h1); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 4px; }
+h1:focus, h2:focus, legend:focus, main:focus { outline: none; }
+.own-row { display: flex; align-items: flex-start; gap: .5rem; border-bottom: 1px solid var(--line); }
+.own-row .item { flex: 1; min-width: 0; border-bottom: 0; overflow-wrap: anywhere; }
+.del { flex: none; min-height: 44px; padding: .3rem .4rem; margin-top: .3rem; border: 0; background: transparent; color: var(--h1); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wrap { width: 100%; max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+.wrap.narrow { max-width: 780px; }
+.skip { position: absolute; left: -9999px; top: 0; background: var(--act); color: var(--act-ink); padding: .75rem 1rem; z-index: 20; }
+.skip:focus { left: 0; }
+
+/* Шапка и навигация */
+.site-header { background: var(--header); color: #ffffff; }
+.header-row { display: flex; align-items: center; gap: 1.25rem; min-height: 68px; }
+.brand { color: #ffffff; text-decoration: none; font-weight: 800; font-size: 1.35rem; letter-spacing: -.01em; }
+.brand-note { flex: 1; color: #d5e8e3; font-size: .98rem; }
+.theme-toggle { margin-left: auto; flex: none; width: 46px; height: 46px; display: grid; place-items: center; border: 2px solid #6AB0A6; border-radius: 50%; background: transparent; color: #ffffff; cursor: pointer; transition: background .2s, color .2s; }
+.theme-toggle:hover { background: #6AB0A6; color: #062a24; }
+.theme-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-sun { display: none; }
+[data-theme="dark"] .icon-moon { display: none; }
+[data-theme="dark"] .icon-sun { display: block; }
+.site-nav { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
+.site-nav .wrap { display: flex; gap: 2.25rem; }
+.site-nav a { padding: .95rem 0 .8rem; border-bottom: 4px solid transparent; color: var(--h1); text-decoration: none; font-weight: 700; white-space: nowrap; }
+.site-nav a:hover { border-bottom-color: var(--act); }
+.site-nav a[aria-current="page"] { border-bottom-color: var(--h2); }
+
+/* Кнопки */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: .7rem 1.35rem; border: 2px solid var(--act); border-radius: 6px; background: var(--act); color: var(--act-ink); font-weight: 700; line-height: 1.25; text-decoration: none; cursor: pointer; transition: background .2s, border-color .2s; }
+.btn:hover { background: var(--act-hover); border-color: var(--act-hover); }
+.btn.ghost { background: transparent; color: var(--h1); }
+.btn.ghost:hover { background: var(--bg-2); border-color: var(--h2); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn-row { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+/* Обложка */
+.hero { background: var(--bg-2); padding: 3.25rem 0; }
+.hero .wrap { display: grid; grid-template-columns: 1fr 1.15fr; gap: 3rem; align-items: center; }
+.hero h1 { color: var(--h1); font-size: clamp(3rem, 8vw, 6rem); font-weight: 800; letter-spacing: -.03em; line-height: .95; }
+.hero .subtitle { margin: 1.4rem 0 1.9rem; font-family: var(--serif); font-size: 1.28rem; line-height: 1.5; max-width: 27em; }
+.poster { width: 100%; height: auto; border-radius: 6px; background: var(--art-bg); }
+.phone { fill: var(--amber); }
+@media (prefers-reduced-motion: no-preference) {
+  .poster .phone { animation: ping 5s infinite; animation-delay: var(--d, 0s); }
+}
+@keyframes ping { 0%, 82%, 100% { opacity: 1; } 88%, 94% { opacity: .2; } }
+
+/* Стихотворение */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding: 1.75rem 0; }
+.segment { display: inline-flex; border: 2px solid var(--act); border-radius: 6px; overflow: hidden; }
+.segment button, .toggle { min-height: 44px; padding: .45rem 1.1rem; border: 0; background: transparent; color: var(--h1); font-weight: 700; cursor: pointer; }
+.toggle { border: 2px solid var(--act); border-radius: 6px; }
+.segment button:hover, .toggle:hover { background: var(--bg-2); }
+.segment button[aria-pressed="true"], .toggle[aria-pressed="true"] { background: var(--act); color: var(--act-ink); }
+.part { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 4rem; padding: 3.25rem 0 3.75rem; border-top: 2px solid var(--amber); }
+.part-side { position: sticky; top: 84px; align-self: start; }
+.part-side h2 { color: var(--h2); font-size: 1.95rem; font-weight: 800; letter-spacing: -.015em; margin-bottom: 1.1rem; }
+.part-side svg { width: 100%; height: auto; border-radius: 6px; background: var(--bg-2); }
+.note { margin-top: 1rem; font-size: .98rem; color: var(--ink-2); }
+.note summary { cursor: pointer; font-weight: 700; color: var(--h1); padding: .35rem 0; }
+.verse { font-family: var(--serif); font-size: clamp(1.13rem, 1rem + .65vw, 1.42rem); line-height: 1.5; }
+.stanza + .stanza { margin-top: 1.9em; }
+.vline { display: block; }
+.vstep { display: block; padding-left: calc(var(--i) * var(--step)); }
+.verse-plain .vstep { display: inline; padding-left: 0; }
+.verse-plain .vline { padding-left: 1.4em; text-indent: -1.4em; }
+.show-rhymes .ra { box-shadow: inset 0 -.42em 0 color-mix(in srgb, var(--amber) 42%, transparent); }
+.show-rhymes .rb { box-shadow: inset 0 -.42em 0 color-mix(in srgb, var(--act) 52%, transparent); }
+.finale { font-size: 1.22em; font-weight: 700; color: var(--h1); }
+
+/* Принцип и поправка */
+.compare { background: var(--bg-2); padding: 3.75rem 0; }
+.compare h2 { color: var(--h2); font-size: clamp(1.75rem, 4vw, 2.4rem); font-weight: 800; margin-bottom: 2rem; }
+.compare h3 { color: var(--h1); font-size: 1.25rem; margin-bottom: .7rem; }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.compare-grid > div { padding-right: 2.5rem; }
+.compare-grid > div + div { padding: 0 0 0 2.5rem; border-left: 2px solid var(--amber); }
+.task { margin: 2.5rem 0 1.75rem; max-width: 44em; font-family: var(--serif); font-size: 1.22rem; line-height: 1.6; }
+
+/* Общий вид теста и харнесса */
+.page { padding: 3.25rem 0 4.5rem; }
+.page h1 { color: var(--h1); font-size: clamp(2rem, 5.5vw, 3.1rem); font-weight: 800; letter-spacing: -.02em; }
+.lead { margin-top: 1rem; max-width: 42em; font-family: var(--serif); font-size: 1.16rem; }
+.quiz { margin-top: 2.25rem; }
+.track { display: flex; gap: 4px; margin: .6rem 0 2rem; }
+.track span { flex: 1; height: 7px; border-radius: 2px; background: var(--line); }
+.track span.on { background: var(--amber); }
+.q-count { font-weight: 700; color: var(--ink-2); }
+.quiz fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.quiz legend { padding: 0; margin-bottom: 1.3rem; font-size: clamp(1.3rem, 3.6vw, 1.65rem); font-weight: 700; line-height: 1.3; color: var(--h1); }
+.option { display: flex; gap: .85rem; align-items: flex-start; padding: 1rem 1.1rem; border: 2px solid var(--line); border-radius: 8px; cursor: pointer; transition: border-color .15s, background .15s; }
+.option + .option { margin-top: .65rem; }
+.option:hover { border-color: var(--act); }
+.option:has(input:checked) { border-color: var(--act); background: color-mix(in srgb, var(--act) 17%, var(--bg)); }
+.option input, .item input[type="checkbox"] { flex: none; width: 21px; height: 21px; margin: .2em 0 0; accent-color: var(--h2); }
+.quiz .btn-row { margin-top: 1.75rem; }
+.result h2 { color: var(--h2); font-size: clamp(2rem, 6vw, 3rem); font-weight: 800; letter-spacing: -.02em; }
+.result .score { margin-top: .5rem; font-weight: 700; color: var(--ink-2); }
+.result blockquote { margin: 1.5rem 0; padding: 1.4rem 1.5rem; background: var(--bg-2); border-radius: 8px; font-family: var(--serif); font-size: 1.28rem; line-height: 1.5; color: var(--h1); }
+.result h3 { margin: 2.25rem 0 1rem; font-size: 1.3rem; color: var(--h1); }
+.bar { display: grid; grid-template-columns: 8.5rem 1fr 4.2rem; gap: 1rem; align-items: center; padding: .5rem 0; }
+.bar-track { height: 16px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar-fill { height: 100%; background: var(--h2); }
+.bar.weak .bar-fill { background: var(--amber); }
+.bar b { font-variant-numeric: tabular-nums; text-align: right; }
+.result ul { margin: .75rem 0 0; padding-left: 1.25rem; }
+.result li { margin-bottom: .45rem; }
+.small { margin-top: 1.75rem; font-size: .96rem; color: var(--ink-2); }
+.groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; margin-top: 2.5rem; }
+.group h2 { color: var(--h2); font-size: 1.55rem; font-weight: 800; padding-bottom: .7rem; border-bottom: 2px solid var(--amber); }
+.item { display: flex; gap: .75rem; align-items: flex-start; padding: .8rem 0; border-bottom: 1px solid var(--line); cursor: pointer; line-height: 1.45; }
+.item em { display: block; margin-top: .2rem; font-style: normal; font-weight: 700; font-size: .92rem; color: var(--h1); }
+.add { display: flex; gap: .5rem; margin-top: 1rem; }
+.add input { flex: 1; min-width: 0; min-height: 46px; padding: .5rem .8rem; border: 2px solid var(--line); border-radius: 6px; background: var(--bg); }
+.add input:focus { border-color: var(--act); outline: none; }
+.add .btn { min-height: 46px; padding: .4rem .9rem; }
+.sheet { margin-top: 3rem; padding: 2rem; background: var(--bg-2); border-radius: 8px; }
+.sheet h2 { color: var(--h1); font-size: 1.55rem; margin-bottom: 1rem; }
+.sheet h3 { color: var(--h1); font-size: 1.08rem; margin: 1.2rem 0 .35rem; }
+.sheet ol { margin: 0; padding-left: 1.4rem; font-family: var(--serif); }
+.sheet .btn-row { margin-top: 1.6rem; }
+.status { min-height: 1.6em; margin-top: .8rem; font-weight: 700; color: var(--h1); }
+.footer { border-top: 2px solid var(--amber); padding: 1.75rem 0 2.25rem; color: var(--ink-2); font-size: .98rem; text-align: center;}
+
+@media (max-width: 860px) {
+  .hero { padding: 2.25rem 0 2.5rem; }
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .hero h1 { font-size: clamp(3.1rem, 17.5vw, 5.5rem); }
+  .hero .subtitle { font-size: 1.16rem; margin: 1.1rem 0 1.5rem; }
+  .part { grid-template-columns: minmax(0, 1fr); gap: 1.9rem; padding: 2.25rem 0 2.75rem; }
+  .part-side { position: static; }
+  .part-side svg { max-width: 420px; }
+  .groups { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 0 18px; }
+  .brand-note { display: none; }
+  .header-row { min-height: 60px; }
+  .site-nav .wrap { gap: 0; justify-content: space-between; }
+  .site-nav a { font-size: clamp(.84rem, 3.9vw, 1rem); padding: .85rem 0 .7rem; }
+  .compare-grid { grid-template-columns: minmax(0, 1fr); }
+  .compare-grid > div { padding: 0 0 1.5rem; }
+  .compare-grid > div + div { padding: 1.5rem 0 0; border-left: 0; border-top: 2px solid var(--amber); }
+  .page { padding: 2.25rem 0 3.25rem; }
+  .bar { grid-template-columns: 1fr auto; gap: .35rem 1rem; }
+  .bar-track { grid-column: 1 / -1; grid-row: 2; }
+  .sheet { padding: 1.4rem 1.15rem; }
+  .quiz .btn-row .btn, .hero .btn-row .btn, .sheet .btn-row .btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; }
+}
+</style>
+<link rel="icon" href="faviconcmt.ico" type="image/x-icon">
+<link rel="shortcut icon" href="faviconcmt.ico" type="image/x-icon">
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="#poem">AI | Caveman</a>
+    
+    <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему">
+            <svg class="icon-moon" viewBox="0 0 24 24">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/>
+                <line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+    </button>
+  </div>
+</header>
+
+<nav class="site-nav" aria-label="Разделы">
+  <div class="wrap">
+    <a href="#poem">Стихотворение</a>
+    <a href="#test">Диагностика</a>
+    <a href="#harness">Мой харнесс</a>
+  </div>
+</nav>
+
+<main id="main" tabindex="-1">
+
+  <section id="view-poem" class="view" aria-labelledby="poem-title">
+    <div class="hero">
+      <div class="wrap">
+        <div>
+          <h1 id="poem-title" tabindex="-1">Caveman</h1>
+		  <p class="subtitle">Необычайное происшествие, бывшее с kmp по дороге на пары</p>
+          <div class="btn-row">
+            <button class="btn" type="button" id="readBtn">Читать стихотворение</button>
+            <a class="btn ghost" href="#test">Пройти диагностику</a>
+          </div>
+        </div>
+        <svg class="poster" viewBox="0 0 640 440" role="img" aria-label="Плакат: очередь из пещерных и современных людей у пещеры с вывеской «Секонд-хенд»">
+          <defs>
+            <g id="p-plain">
+              <circle cx="2" cy="-118" r="14" fill="currentColor"/>
+              <path d="M-16 -100H16L24 -42H-24Z M-15 -44H-3V0H-15Z M4 -44H16V0H4Z" fill="currentColor"/>
+            </g>
+            <g id="p-mod">
+              <use href="#p-plain"/>
+              <path d="M10 -90L26 -72" stroke="currentColor" stroke-width="9" stroke-linecap="round" fill="none"/>
+              <rect class="phone" x="24" y="-95" width="10" height="19" rx="2"/>
+            </g>
+            <g id="p-cave">
+              <path d="M-16 -112L-21 -124L-10 -124L-11 -136L0 -129L8 -139L11 -127L21 -126L15 -114L17 -101H-15Z" fill="currentColor"/>
+              <path d="M-18 -100H14L24 -44L16 -54L9 -42L1 -54L-7 -42L-14 -54L-24 -42Z M-14 -54H-4V0H-14Z M4 -54H14V0H4Z" fill="currentColor"/>
+              <circle cx="8" cy="-115" r="3" fill="var(--amber)"/>
+              <path d="M27 0V-152" stroke="var(--amber)" stroke-width="4"/>
+              <path d="M27 -176L19 -150H35Z" fill="var(--amber)"/>
+            </g>
+          </defs>
+          <path d="M116 100L640 190V300Z" fill="var(--art-beam)"/>
+          <path d="M116 100L0 300V420H90Z" fill="var(--art-beam)"/>
+          <circle cx="116" cy="100" r="56" fill="var(--amber)"/>
+          <path d="M292 440L336 262L388 188L428 96L500 62L560 22L640 8V440Z" fill="var(--art-1)"/>
+          <path d="M428 96L500 62L470 150L388 188Z M560 22L640 8V112L590 100Z" fill="var(--art-2)"/>
+          <path d="M414 404V276L442 218L500 194L562 210L592 268V404Z" fill="var(--art-dark)"/>
+          <path d="M430 262H578" stroke="var(--art-3)" stroke-width="5"/>
+          <path d="M460 262V272L442 285H478Z M506 262V272L488 285H524Z M551 262V272L533 285H569Z" fill="none" stroke="var(--art-paper)" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M443 285H477L484 336L475 328L468 340L460 328L452 340L445 328L437 336Z" fill="var(--art-2)"/>
+          <path d="M489 285H523L528 334H484Z" fill="var(--art-3)"/>
+          <path d="M534 285H568L575 336L566 328L559 340L551 328L543 340L536 328L528 336Z" fill="var(--art-paper)"/>
+          <path d="M404 362H602" stroke="var(--amber)" stroke-width="10"/>
+          <path d="M493 358V346A12 12 0 0 1 517 346V358" fill="none" stroke="var(--art-paper)" stroke-width="5"/>
+          <rect x="486" y="355" width="38" height="28" rx="3" fill="var(--art-paper)"/>
+          <g transform="rotate(-4 504 160)">
+            <rect x="398" y="136" width="214" height="46" fill="var(--amber)"/>
+            <text x="505" y="168" text-anchor="middle" textLength="190" lengthAdjust="spacingAndGlyphs" font-family="Arial, sans-serif" font-weight="800" font-size="25" fill="#10201b">СЕКОНД-ХЕНД</text>
+          </g>
+          <path d="M0 404L640 398V440H0Z" fill="var(--art-dark)"/>
+          <use href="#p-cave" x="40" y="406" style="color:var(--art-3)"/>
+          <use href="#p-mod" x="98" y="406" style="color:var(--art-1);--d:.2s"/>
+          <use href="#p-cave" x="154" y="405" style="color:var(--art-2)"/>
+          <use href="#p-mod" x="212" y="405" style="color:var(--art-3);--d:1s"/>
+          <use href="#p-cave" x="268" y="404" style="color:var(--art-2)"/>
+          <use href="#p-mod" x="328" y="404" style="color:var(--art-paper);--d:1.8s"/>
+          <use href="#p-cave" x="384" y="403" style="color:var(--art-3)"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="toolbar" id="toolbar">
+        <div class="segment" role="group" aria-label="Вид строк">
+          <button type="button" id="modeLadder" aria-pressed="true">Лесенка</button>
+          <button type="button" id="modePlain" aria-pressed="false">Строфы</button>
+        </div>
+        <button type="button" class="toggle" id="rhymeToggle" aria-pressed="false">Рифмы</button>
+      </div>
+      <div id="poem"></div>
+    </div>
+
+    <div class="compare">
+      <div class="wrap">
+        <h2>Принцип и поправка</h2>
+        <div class="compare-grid">
+          <div>
+            <h3>Митио Каку: побеждает предок</h3>
+            <p>Когда современная технология сталкивается с желаниями наших далёких предков, верх берут желания предков. Поэтому бумага пережила обещанный «безбумажный офис», а живую встречу по-прежнему ценят выше экрана.</p>
+          </div>
+          <div>
+            <h3>Ева Орлова: побеждает технология</h3>
+            <p>Она не спорит с инстинктом. Сначала подстраивается: даёт добычу, племя, похвалу. Потом начинает им управлять. Предок уверен, что охотится сам, хотя тропу для него уже проложили.</p>
+          </div>
+        </div>
+        <p class="task">Задача курсов в парадигме AI First в том, чтобы помочь ЖЕЛАЮЩИМ настроить личный интеллектуальный харнесс: систему правил, методов проверки и привычек мышления. С которым можно эффективно и весело сотрудничать с моделями, а не растворяться в них.</p>
+        <a class="btn" href="#test">Проверить свой харнесс</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-test" class="view page" aria-labelledby="test-title" hidden>
+    <div class="wrap narrow">
+      <h1 id="test-title" tabindex="-1">Диагностика личного харнесса</h1>
+      <p class="lead" id="testLead">Двенадцать ситуаций из жизни рядом с ИИ. Выбирайте то, что делаете на самом деле, а не то, что считаете правильным.</p>
+      <div class="quiz" id="quiz"></div>
+    </div>
+  </section>
+
+  <section id="view-harness" class="view page" aria-labelledby="harness-title" hidden>
+    <div class="wrap">
+      <h1 id="harness-title" tabindex="-1">Мой харнесс</h1>
+      <p class="lead">Личная обвязка из трёх ремней. Отметьте то, что готовы делать уже на этой неделе: три работающих пункта полезнее пятнадцати забытых.</p>
+      <div class="groups" id="groups"></div>
+      <div class="sheet">
+        <h2>Карточка харнесса</h2>
+        <div id="sheet"></div>
+        <div class="btn-row">
+          <button class="btn" type="button" id="copyBtn">Скопировать</button>
+          <button class="btn ghost" type="button" id="saveBtn">Сохранить в файл</button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+       <p>© 2026 | kmp | CC BY-NC-SA 4.0<br>AI-cтилизация под манеру В.В. Маяковского<br>для всех</p>
+    </footer>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+/* Тема */
+const themeBtn = $('#themeToggle');
+themeBtn.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('caveman-theme', next); } catch (e) {}
+});
+
+/* Стихотворение: «|» делит строку на ступени, {…} отмечает рифму */
+const POEM = [
+  {
+    title: 'Очередь',
+    note: 'Заглавие длиной в целую историю отсылает к «Необычайному приключению, бывшему с Владимиром Маяковским летом на даче», а «широкие штаны» к «Стихам о советском паспорте».',
+    alt: 'Мохнатая шкура с бивнями висит на плечиках, на ней ценник: 300 за килограмм',
+    art: `<path d="M0 30H320" stroke="var(--art-1)" stroke-width="9"/><path d="M160 30V58L78 100H242L160 58" fill="none" stroke="var(--art-3)" stroke-width="6" stroke-linejoin="round"/><path d="M84 100H236L262 176L241 160L222 184L202 160L181 186L160 160L139 186L118 160L98 184L79 160L58 176Z" fill="var(--art-2)"/><path d="M124 118C98 146 108 172 142 164M196 118C222 146 212 172 178 164" fill="none" stroke="var(--art-paper)" stroke-width="9" stroke-linecap="round"/><g transform="rotate(8 262 100)"><rect x="226" y="82" width="78" height="36" fill="var(--amber)"/><text x="265" y="107" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="19" fill="#10201b">300/кг</text></g>`,
+    stanzas: [
+`Девять утра.|Шагаю к {студентам},
+мысли|шушукуются|о {своём}.
+И вижу я  |вдруг:|окружен|{контингентом}
+центральный|въход|в приземистый {дом}.`,
+`Над домом —|вывеска:|«СЕКОНД-{ХЕНД}».
+Дверь на замке.|До открытья — {минуты}.
+Стоит человечество.|Сто тысяч {лет}
+стоит,|в кроссовки|терпенья {обуто}.`,
+`Не очередь —|племя!|Не дверь —|а {дыра}
+пещеры,|где мамонт|повешен на {плечики}.
+Горят|у подъезда,|как угли {костра},
+глаза, | а в них ,|{мечты человечьи}.`,
+`Сегодня — завоз!|Сегодня —|{на вес}!
+Мамонт —|по триста|за {килограмм}!
+И кто-то|не выдержал,|дрогнул, {полез},
+уже прорубается|к старым|{штанам}.`
+    ]
+  },
+  {
+    title: 'Принцип Каку',
+    note: 'Физик Митио Каку описал «принцип пещерного человека» в книге «Физика будущего»: в споре техники с древними желаниями побеждают желания. В стихах это вольный пересказ, а не цитата.',
+    alt: 'Рычаг: тяжёлый камень с подписью «инстинкт» перевешивает лёгкий монитор с подписью «машина»',
+    art: `<path d="M160 108L190 164H130Z" fill="var(--art-1)"/><path d="M36 142L284 74" stroke="var(--art-3)" stroke-width="9" stroke-linecap="round"/><path d="M22 138L34 92L66 74L100 88L108 116Z" fill="var(--amber)"/><path d="M34 92L66 74L70 104Z" fill="var(--art-beam)" opacity=".55"/><g transform="rotate(-15 258 56)"><rect x="224" y="14" width="70" height="48" rx="4" fill="var(--art-2)"/><rect x="231" y="21" width="56" height="34" fill="var(--art-paper)"/><path d="M252 62H266V74H252Z" fill="var(--art-2)"/></g><path d="M0 162H320V200H0Z" fill="var(--art-dark)"/><text x="66" y="187" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="17" fill="#f5f5f5">инстинкт</text><text x="258" y="187" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="17" fill="#f5f5f5">машина</text>`,
+    stanzas: [
+`И тут|по затылку|хлопнул {строкой}
+Митио Каку —|физик {весёлый}:
+«Твой предок, товарищ,|живёт под {тобой} —
+под пиджаком,|под дипломом,|под {школой}!`,
+`Где спорит|машина|с желаньем {пещерным},
+желанье|машину|кладёт на {лопатки}.
+Охотнику —|мясо!|Кусищем {безмерным}!
+Добычу —|в ладони,|не байки о {схватке}!`,
+`Поэтому|в век,|где экран на {экране},
+бумагу|конторы|жуют, как и {встарь},
+и люди,|имея|весь мир свой в {кармане},
+живьём|обступают|пещерный {алтарь}».`
+    ]
+  },
+  {
+    title: 'Поправка',
+    note: 'Поворот сюжета. Технология побеждает в два хода: сперва подстраивается под инстинкт, потом управляет им. Складная речь модели задевает самый древний из них: доверие к голосу у костра.',
+    alt: 'Огромный телефон держит на поводке маленького человека',
+    art: `<rect x="204" y="16" width="86" height="150" rx="11" fill="var(--art-1)"/><rect x="213" y="32" width="68" height="112" fill="var(--art-3)"/><path d="M223 52H271M223 70H258M223 88H266M223 106H246" stroke="var(--art-dark)" stroke-width="7"/><circle cx="286" cy="24" r="19" fill="var(--amber)"/><text x="286" y="31" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="18" fill="#10201b">99</text><path d="M0 164H320V200H0Z" fill="var(--art-dark)"/><use href="#p-plain" x="70" y="166" style="color:var(--art-2)"/><path d="M60 64H84" stroke="var(--amber)" stroke-width="8"/><path d="M84 66C122 150 160 40 208 122" fill="none" stroke="var(--amber)" stroke-width="5"/>`,
+    stanzas: [
+`Стою.|Сделал фото.|Пошел —|{погоди-ка}!
+Гляжу:|а в руках-то|у племени —|{свет}!
+Вся очередь,|тихо,|от мала {до дика},
+уткнулась|в экраны.|И племени —|{нет}.`,
+`А кто их|построил?|А кто их|{позвал}
+к закрытой пещере|с самой {зари}?
+Не вождь|протрубил им|с окрестных {скал} —
+в смартфоне|им пискнуло|тихо:|«{Бери}!»`,
+`Нет,|дорогой|гражданин {футуролог}!
+Техника|лбом|не ломится в {дом}.
+Путь её вежлив,|и ласков,|и {долог}:
+сперва —|под инстинкт,|а инстинктом —|{потом}.`,
+`Придёт —|у костра|свернётся {щенком},
+лизнёт тебя лайком|доверчиво,|{сладко}.
+А утром|проснёшься —|ты сам|с {поводком},
+и твой поводок|цифровая|{прихватка}.`,
+`Ты любишь охоту?|Вот —|лента без {дна}!
+Ты любишь готовить?|Вот —|чат на сто {тысяч}!
+Боишься отстать?|Получай,|{старина},
+такое,что может |из пня|искру {высечь}!`,
+`Теперь она —|с голосом.|Голос —|{родня}:
+поддакнет,|похвалит,|допишет,|{рассудит}.
+И шепчет|пещера|внутри {у меня}:
+«Раз складно —|так верно!|Раз ласково —|{люди}!»`,
+`И вот уже|мысль|отдана|на {подряд},
+и мозг|в тёплом чате|растаял,|как {сахар}.
+И двое|как будто|ещё {говорят} —
+а пашет|один|электрический {пахарь}.`
+    ]
+  },
+  {
+    title: 'Харнесс',
+    note: 'Английское harness значит и «сбруя», и «страховочная обвязка». Разработчики ИИ зовут так всё, что окружает модель: инструменты, правила, проверки. Здесь слово повёрнуто к человеку: это обвязка собственного мышления.',
+    alt: 'Человек поднимается по склону, верёвка проходит через три точки страховки',
+    art: `<path d="M30 200L320 26V200Z" fill="var(--art-1)"/><path d="M200 98L320 26V200H262Z" fill="var(--art-2)"/><g transform="translate(112 154) rotate(8) scale(.82)" style="color:var(--art-3)"><use href="#p-plain"/><path d="M-22 -58H22" stroke="var(--amber)" stroke-width="9"/><path d="M12 -88L42 -98" stroke="currentColor" stroke-width="10" stroke-linecap="round"/></g><path d="M124 107L186 100L242 66L300 32" fill="none" stroke="var(--amber)" stroke-width="5" stroke-linejoin="round"/><circle cx="186" cy="102" r="9" fill="var(--amber)"/><circle cx="242" cy="68" r="9" fill="var(--amber)"/><circle cx="300" cy="33" r="9" fill="var(--amber)"/>`,
+    stanzas: [
+`Вхожу.|Только Тихон.|Один.|{Тишина}.
+Кто страх|в эту комнату,|кто в неё|{жар нёс}.
+— Товарищи!|Тема|любому {ясна}.
+Сегодня|куём|человеческий|{харнесс}!`,
+`Он —|не хомут,|не намордник,|не {клеть}.
+Харнесс —|обвязка|для {скалолаза}:
+чтоб выше пещеры|скалу {одолеть}
+и не поскользнуться|на гладкости|{фразы}.`,
+`Правило.|Прежде чем|спрашивать {сеть},
+спроси|у себя:|«А чего я {хочу-то}?»
+Умей|свою мысль|до запроса {иметь} —
+хотя бы кривую,|хотя б|на {минуту}.`,
+`Проверка.|Красиво?|А ну,|{предъяви}
+источник,|расчёт|и фамилию {факта}!
+Не верь|ни поклонам,|ни клятвам в {любви}:
+у вежливой лжи|безупречный|{характер}.`,
+`Привычка.|Хоть час —|без подпорок,|{пешком} —
+ходи|по своим|непричёсанным|{мыслям}!
+А споришь с моделью —|так спорь|{с огоньком},
+чтоб искры летели,|чтоб оба|не {кисли}!`
+    ]
+  },
+  {
+    title: 'Дверь',
+    note: 'Предка не изгоняют, а сажают рядом: голод и страх остаются приборами на панели, но не водителем. Модель тоже получает место не бога и не слуги, а соавтора.',
+    alt: 'Пещерный человек и модель в виде слоёв узлов идут к открытой светлой двери',
+    art: `<path d="M0 0H320V200H0Z" fill="var(--art-1)"/><path d="M212 24H286V166H212Z" fill="var(--art-paper)"/><path d="M286 24L312 40V184L286 166Z" fill="var(--art-3)"/><path d="M0 166H320V200H0Z" fill="var(--art-dark)"/><path d="M212 166H286L226 200H72Z" fill="var(--amber)"/><use href="#p-cave" x="60" y="172" style="color:var(--art-3)"/><path d="M124 72L150 54L176 84L150 96L124 72M124 112L150 96L176 124L150 138L124 112M124 72L150 138M124 112L150 54M150 96L176 124M150 138L176 84" fill="none" stroke="var(--art-3)" stroke-width="3"/><g fill="var(--art-paper)"><circle cx="124" cy="72" r="8"/><circle cx="124" cy="112" r="8"/><circle cx="150" cy="54" r="8"/><circle cx="150" cy="96" r="8"/><circle cx="150" cy="138" r="8"/></g><circle cx="176" cy="84" r="9" fill="var(--amber)"/><circle cx="176" cy="124" r="9" fill="var(--amber)"/>`,
+    stanzas: [
+`И ты,|мой Caveman,|лохматый мой {брат},
+не прячься за галстук —|садись|{и, поближе}!
+Твой голод —|мотор.|Твой страх —|{циферблат}.
+Но руль —|у меня:|и я дорогу|{вижу}.`,
+`А ты,|многослойная,|рядом {садись}!
+Не бог,|не слуга,|не начальство —|{соавтор}.
+Давай —|веселясь,|ошибаясь,|{на бис} —
+вдвоём|перепишем|пещерное|{завтра}!`,
+`За окнами —|щёлк!|Расступилась {стена}.
+Племя рванулось|за мамонтом|в {дверь}.
+А наша пещера|светла|и {шумна}:
+входи,|сомневайся —|входи|{и проверь}!`
+    ]
+  }
+];
+
+const poemEl = $('#poem');
+const wide = window.matchMedia('(min-width: 861px)').matches;
+poemEl.innerHTML = POEM.map((part, pi) => {
+  const stanzas = part.stanzas.map((s, si) => {
+    const last = pi === POEM.length - 1 && si === part.stanzas.length - 1;
+    const lines = s.split('\n').map((line, li) => {
+      const cls = li % 2 ? 'rb' : 'ra';
+      const steps = line.split('|').map((t, i) =>
+        `<span class="vstep" style="--i:${i}">${t.replace(/\{(.+?)\}/g, `<span class="${cls}">$1</span>`)}</span>`).join(' ');
+      return `<span class="vline">${steps}</span>`;
+    }).join(' ');
+    return `<p class="stanza${last ? ' finale' : ''}">${lines}</p>`;
+  }).join('');
+  return `<article class="part" id="part-${pi + 1}">
+    <div class="part-side">
+      <h2>${part.title}</h2>
+      <svg viewBox="0 0 320 200" role="img" aria-label="${part.alt}">${part.art}</svg>
+      <details class="note"${wide ? ' open' : ''}><summary>Комментарий</summary><p>${part.note}</p></details>
+    </div>
+    <div class="verse">${stanzas}</div>
+  </article>`;
+}).join('');
+
+function setMode(plain) {
+  poemEl.classList.toggle('verse-plain', plain);
+  $('#modePlain').setAttribute('aria-pressed', plain);
+  $('#modeLadder').setAttribute('aria-pressed', !plain);
+}
+$('#modeLadder').addEventListener('click', () => setMode(false));
+$('#modePlain').addEventListener('click', () => setMode(true));
+$('#rhymeToggle').addEventListener('click', e => {
+  const on = poemEl.classList.toggle('show-rhymes');
+  e.currentTarget.setAttribute('aria-pressed', on);
+  e.currentTarget.textContent = on ? 'Скрыть рифмы' : 'Показать рифмы';
+});
+$('#readBtn').addEventListener('click', () => $('#toolbar').scrollIntoView());
+
+/* Диагностика: у каждого варианта указан балл от 0 до 3 */
+const AXES = {
+  instinct: { name: 'Инстинкты', text: 'Технология чаще всего дёргает вас за древние рычаги: страх отстать, тягу к похвале, погоню за новой добычей. Полезно научиться замечать этот рывок.' },
+  rules: { name: 'Правила', text: 'Границы работы с моделью пока держатся на ощущениях. Записанное правило выручает и тогда, когда вы устали или торопитесь.' },
+  check: { name: 'Проверка', text: 'Гладкий ответ слишком легко проходит без досмотра. Здесь нужна процедура, а не общая бдительность.' },
+  habits: { name: 'Привычки', text: 'Первый ход слишком часто достаётся модели. Верните его себе небольшими регулярными упражнениями.' }
+};
+const QUESTIONS = [
+  { axis: 'instinct', q: 'Вышла новая модель, все вокруг о ней говорят. Ваш первый ход?', a: [
+    ['Бросаю дела и пробую: страшно отстать', 0], ['Беру одну свою задачу и сравниваю с привычным инструментом', 3],
+    ['Читаю обзоры и жду, пока попробуют коллеги', 1], ['Записываю в список и пробую, когда дойдут руки', 2]] },
+  { axis: 'rules', q: 'Впереди сложный запрос к модели. Что вы делаете перед отправкой?', a: [
+    ['Пишу как думается, уточню по ходу', 1], ['Беру чужой готовый промпт', 0],
+    ['Коротко описываю задачу и контекст', 2], ['Формулирую цель, ограничения и признак хорошего ответа', 3]] },
+  { axis: 'check', q: 'Модель дала ссылку на исследование, которое идеально подтверждает вашу мысль.', a: [
+    ['Открываю источник и читаю нужное место', 3], ['Вставляю ссылку: она выглядит настоящей', 0],
+    ['Проверяю, что такая работа существует', 2], ['Спрашиваю у той же модели, уверена ли она', 1]] },
+  { axis: 'habits', q: 'На столе новая задача. С чего вы начинаете?', a: [
+    ['Сразу открываю чат', 0], ['Недолго думаю сам, потом открываю чат', 2],
+    ['Набрасываю своё решение, потом сравниваю с моделью', 3], ['Зависит от настроения', 1]] },
+  { axis: 'instinct', q: 'Модель пишет: «Отличный вопрос, вы мыслите глубоко». Что дальше?', a: [
+    ['Приятно, и ответ сразу кажется убедительнее', 0], ['Пропускаю похвалу и читаю ответ как обычно', 2],
+    ['Похвала для меня сигнал читать ответ строже', 3], ['Улыбаюсь и порой замечаю, что стал доверчивее', 1]] },
+  { axis: 'rules', q: 'Есть ли у вас список того, что вы не поручаете ИИ?', a: [
+    ['Есть чёткий список, и я его пересматриваю', 3], ['Есть чувство границы, но я его не формулировал', 1],
+    ['Нет, поручаю всё, что он умеет', 0], ['Есть несколько твёрдых запретов', 2]] },
+  { axis: 'check', q: 'В ответе есть расчёт, от которого зависит решение.', a: [
+    ['Просматриваю, нет ли явной нелепости', 1], ['Прошу показать шаги и проверяю ключевой', 2],
+    ['Доверяю: с числами машина справится', 0], ['Пересчитываю сам или другим инструментом', 3]] },
+  { axis: 'habits', q: 'Вы не согласны с ответом модели.', a: [
+    ['Уступаю: ей, наверное, виднее', 0], ['Спорю, привожу доводы и смотрю, что устоит', 3],
+    ['Запускаю заново, пока не понравится', 1], ['Исправляю сам и иду дальше', 2]] },
+  { axis: 'instinct', q: 'Вы открыли чат «на минуту». Чем это обычно кончается?', a: [
+    ['Иногда увлекаюсь, но замечаю и возвращаюсь', 2], ['Через час обнаруживаю себя в другой теме', 0],
+    ['Закрываю, когда получил то, за чем пришёл', 3], ['Ставлю себе предел, но часто его нарушаю', 1]] },
+  { axis: 'rules', q: 'Нужно загрузить в чат документ с чужими персональными данными.', a: [
+    ['Загружаю, так быстрее', 0], ['Сначала выясняю, разрешено ли это и куда попадут данные', 3],
+    ['Сомневаюсь, но обычно загружаю', 1], ['Удаляю имена и контакты, остальное загружаю', 2]] },
+  { axis: 'check', q: 'Ответ звучит уверенно и гладко, но тема вам незнакома.', a: [
+    ['Беру как есть, сам я всё равно не знаю', 0], ['Помечаю себе «проверить позже»', 1],
+    ['Гладкость не довод: ищу независимый источник', 3], ['Задаю уточняющие вопросы, пока не пойму', 2]] },
+  { axis: 'habits', q: 'Представьте неделю без ИИ. Что станет с вашей работой?', a: [
+    ['Часть навыков придётся вспоминать', 2], ['Станет медленнее, но всё основное я умею сам', 3],
+    ['Справлюсь, но качество заметно упадёт', 1], ['Остановится', 0]] }
+];
+const PROFILES = [
+  { max: 12, name: 'Племя у входа', quote: 'Раз складно — так верно!<br>Раз ласково — люди!', text: 'Технология уже подстроилась под ваши инстинкты и местами ими управляет. Это поправимо. Начните с одного правила и одной проверки, не со всего сразу.' },
+  { max: 21, name: 'Охотник с лентой', quote: 'Гляжу: а в руках-то у племени — свет!', text: 'Уловки вы замечаете, но чаще задним числом. Опыт уже есть, не хватает устойчивой системы: пары записанных правил и проверки, которая срабатывает каждый раз.' },
+  { max: 29, name: 'Скалолаз', quote: 'Харнесс — обвязка для скалолаза:<br>чтоб выше пещеры скалу одолеть', text: 'Обвязка есть, и она держит. Вы думаете рядом с моделью, а не вместо неё и не под её диктовку. Осталось подтянуть самый слабый ремень.' },
+  { max: 36, name: 'Соавтор', quote: 'Не бог, не слуга, не начальство — соавтор.', text: 'Вы сотрудничаете с моделью и держите руль. Главный риск на этой высоте: самоуверенность. Возвращайтесь к диагностике время от времени и делитесь своей обвязкой с другими.' }
+];
+const GROUPS = [
+  { id: 'rules', name: 'Правила', items: [
+    { id: 'r1', axis: 'rules', t: 'Перед запросом пишу одной фразой, какой результат мне нужен' },
+    { id: 'r2', axis: 'rules', t: 'Держу список того, что не отдаю модели: личные данные ++' },
+    { id: 'r3', axis: 'habits', t: 'Сначала набрасываю свой вариант, потом открываю чат' },
+    { id: 'r4', axis: 'instinct', t: 'Каждый новый инструмент пробую на своих задачах' },
+    { id: 'r5', axis: 'rules', t: 'Учитываю, где  и как лучше всего помогал ИИ' }] },
+  { id: 'check', name: 'Проверка', items: [
+    { id: 'c1', axis: 'check', t: 'Факт, на который опираюсь, открываю в первоисточнике' },
+    { id: 'c2', axis: 'check', t: 'Числа пересчитываю сам или другим инструментом' },
+    { id: 'c3', axis: 'check', t: 'Прошу модель привести возражения против её же ответа' },
+    { id: 'c4', axis: 'instinct', t: 'Если ответ сразу понравился, проверяю его дважды' },
+    { id: 'c5', axis: 'check', t: 'Пересказываю ответ своими словами: не получилось - не понял' }] },
+  { id: 'habits', name: 'Привычки', items: [
+    { id: 'h1', axis: 'habits', t: 'Каждый день решаю одну задачу без ИИ' },
+    { id: 'h2', axis: 'instinct', t: 'Замечаю импульс «срочно спросить» и выжидаю минуту' },
+    { id: 'h3', axis: 'habits', t: 'Спорю с моделью, а не соглашаюсь с первым вариантом' },
+    { id: 'h4', axis: 'habits', t: 'Помечаю, чему научился я, а не что сделала модель' },
+    { id: 'h5', axis: 'instinct', t: 'Отключаю уведомления в то время, когда размышляю о значимом' }] }
+];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const quizEl = $('#quiz');
+const emptyAnswers = () => QUESTIONS.map(() => null);
+let answers = store.get('caveman-answers', null);
+if (!Array.isArray(answers) || answers.length !== QUESTIONS.length) answers = emptyAnswers();
+let pos = answers.findIndex(a => a === null);
+if (pos === -1) pos = QUESTIONS.length;
+
+function axisScores() {
+  const s = { instinct: 0, rules: 0, check: 0, habits: 0 };
+  QUESTIONS.forEach((q, i) => { const o = q.a[answers[i]]; if (o) s[q.axis] += o[1]; });
+  return s;
+}
+function weakAxis() {
+  if (answers.includes(null)) return null;
+  const s = axisScores();
+  const key = Object.keys(s).reduce((m, k) => (s[k] < s[m] ? k : m));
+  return s[key] === 9 ? null : key;
+}
+function renderQuiz(moveFocus) {
+  $('#testLead').hidden = pos >= QUESTIONS.length;
+  if (pos >= QUESTIONS.length) renderResult();
+  else {
+    const q = QUESTIONS[pos];
+    quizEl.innerHTML = `<p class="q-count">Вопрос ${pos + 1} из ${QUESTIONS.length}</p>
+      <div class="track" aria-hidden="true">${QUESTIONS.map((_, i) => `<span class="${i <= pos ? 'on' : ''}"></span>`).join('')}</div>
+      <fieldset><legend tabindex="-1">${q.q}</legend>
+        ${q.a.map((o, i) => `<label class="option"><input type="radio" name="answer" value="${i}"${answers[pos] === i ? ' checked' : ''}><span>${o[0]}</span></label>`).join('')}
+      </fieldset>
+      <div class="btn-row">
+        <button class="btn ghost" type="button" data-act="back"${pos ? '' : ' disabled'}>Назад</button>
+        <button class="btn" type="button" data-act="next"${answers[pos] === null ? ' disabled' : ''}>${pos === QUESTIONS.length - 1 ? 'Узнать результат' : 'Дальше'}</button>
+      </div>`;
+  }
+  if (moveFocus) {
+    if (quizEl.getBoundingClientRect().top < 60) quizEl.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const target = $('legend, h2', quizEl);
+    if (target) target.focus({ preventScroll: true });
+  }
+}
+function renderResult() {
+  const s = axisScores();
+  const total = Object.values(s).reduce((a, b) => a + b, 0);
+  const p = PROFILES.find(x => total <= x.max);
+  const weak = weakAxis();
+  const bars = Object.keys(AXES).map(k => `<div class="bar${k === weak ? ' weak' : ''}"><span>${AXES[k].name}</span>
+    <div class="bar-track"><div class="bar-fill" style="width:${s[k] / 9 * 100}%"></div></div><b>${s[k]} из 9</b></div>`).join('');
+  let advice = '<h3>Все ремни держат</h3><p>Слабого места тест не нашёл. Соберите карточку, чтобы ваша система была записана, а не только подразумевалась.</p>';
+  if (weak) {
+    const items = GROUPS.flatMap(g => g.items).filter(i => i.axis === weak);
+    advice = `<h3>Ремень, который стоит подтянуть: ${AXES[weak].name.toLowerCase()}</h3>
+      <p>${s[weak] >= 7 ? 'Это самый слабый из ваших ремней, но и он держит. Усилить его можно так:' : AXES[weak].text}</p>
+      <ul>${items.map(i => `<li>${i.t}</li>`).join('')}</ul>`;
+  }
+  quizEl.innerHTML = `<div class="result">
+    <h2 tabindex="-1">${p.name}</h2>
+    <p class="score">${total} из 36 баллов</p>
+    <blockquote>${p.quote}</blockquote>
+    <p>${p.text}</p>
+    <h3>Четыре ремня обвязки</h3>${bars}
+    ${advice}
+    <div class="btn-row"><a class="btn" href="#harness">Собрать свой харнесс</a><button class="btn ghost" type="button" data-act="restart">Пройти заново</button></div>
+    <p class="small">Тест помогает поразмышлять о своих привычках. Это не психометрическая методика и не оценка способностей. Ответы хранятся только в вашем браузере.</p>
+  </div>`;
+}
+quizEl.addEventListener('change', e => {
+  if (e.target.name !== 'answer') return;
+  answers[pos] = Number(e.target.value);
+  store.set('caveman-answers', answers);
+  $('[data-act="next"]', quizEl).disabled = false;
+  renderGroups();
+});
+quizEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'next') pos++;
+  if (b.dataset.act === 'back') pos--;
+  if (b.dataset.act === 'restart') { answers = emptyAnswers(); store.set('caveman-answers', answers); pos = 0; renderGroups(); }
+  renderQuiz(true);
+});
+
+/* Личный харнесс */
+const groupsEl = $('#groups');
+const storedPicks = store.get('caveman-picks', []);
+const picks = new Set(Array.isArray(storedPicks) ? storedPicks : []);
+const storedOwn = store.get('caveman-own', []);
+let own = Array.isArray(storedOwn) ? storedOwn : [];
+
+function saveHarness() { store.set('caveman-picks', [...picks]); store.set('caveman-own', own); }
+function renderGroups() {
+  const weak = weakAxis();
+  groupsEl.innerHTML = GROUPS.map(g => `<section class="group">
+    <h2>${g.name}</h2>
+    ${g.items.map(i => `<label class="item"><input type="checkbox" value="${i.id}"${picks.has(i.id) ? ' checked' : ''}><span>${i.t}${i.axis === weak ? '<em>Совет диагностики</em>' : ''}</span></label>`).join('')}
+    ${own.filter(o => o.group === g.id).map(o => `<div class="own-row"><label class="item"><input type="checkbox" value="${esc(o.id)}"${picks.has(o.id) ? ' checked' : ''}><span>${esc(o.t)}</span></label><button class="del" type="button" data-del="${esc(o.id)}">Удалить</button></div>`).join('')}
+    <form class="add" data-group="${g.id}"><input type="text" maxlength="160" placeholder="Свой пункт" aria-label="Свой пункт в раздел «${g.name}»"><button class="btn" type="submit">Добавить</button></form>
+  </section>`).join('');
+  renderSheet();
+}
+function chosen() {
+  return GROUPS.map(g => ({
+    name: g.name,
+    items: [...g.items, ...own.filter(o => o.group === g.id)].filter(i => picks.has(i.id)).map(i => i.t)
+  })).filter(g => g.items.length);
+}
+function renderSheet() {
+  const list = chosen();
+  $('#sheet').innerHTML = list.length
+    ? list.map(g => `<h3>${g.name}</h3><ol>${g.items.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`).join('')
+    : '<p>Пока пусто. Отметьте хотя бы один пункт выше, и карточка соберётся сама.</p>';
+  $('#copyBtn').disabled = $('#saveBtn').disabled = !list.length;
+  $('#status').textContent = '';
+}
+const sheetText = () => 'Мой интеллектуальный харнесс\n\n' +
+  chosen().map(g => g.name + '\n' + g.items.map((t, i) => `${i + 1}. ${t}`).join('\n')).join('\n\n') + '\n';
+
+groupsEl.addEventListener('change', e => {
+  if (e.target.type !== 'checkbox') return;
+  if (e.target.checked) picks.add(e.target.value); else picks.delete(e.target.value);
+  saveHarness();
+  renderSheet();
+});
+groupsEl.addEventListener('submit', e => {
+  e.preventDefault();
+  const group = e.target.dataset.group;
+  const t = $('input', e.target).value.trim();
+  if (!t) return;
+  const id = 'own-' + Date.now();
+  own.push({ id, group, t });
+  picks.add(id);
+  saveHarness();
+  renderGroups();
+  $(`form[data-group="${group}"] input`, groupsEl).focus();
+});
+groupsEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-del]');
+  if (!b) return;
+  own = own.filter(o => o.id !== b.dataset.del);
+  picks.delete(b.dataset.del);
+  saveHarness();
+  renderGroups();
+});
+$('#copyBtn').addEventListener('click', async () => {
+  let ok = false;
+  try { await navigator.clipboard.writeText(sheetText()); ok = true; } catch (err) {
+    const ta = document.createElement('textarea');
+    ta.value = sheetText();
+    ta.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+    ta.remove();
+  }
+  $('#status').textContent = ok ? 'Карточка скопирована.' : 'Браузер не разрешил копирование. Сохраните карточку в файл.';
+});
+$('#saveBtn').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([sheetText()], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'moy-harness.txt';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('#status').textContent = 'Файл moy-harness.txt передан в загрузки.';
+});
+
+renderQuiz(false);
+renderGroups();
+
+/* Маршруты */
+const VIEWS = ['poem', 'test', 'harness'];
+function route(first) {
+  let id = location.hash.slice(1);
+  if (!VIEWS.includes(id)) {
+    if (first !== true) return;
+    id = 'poem';
+  }
+  VIEWS.forEach(v => { $('#view-' + v).hidden = v !== id; });
+  document.querySelectorAll('.site-nav a').forEach(a => {
+    if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  if (first !== true) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    $('#view-' + id + ' h1').focus({ preventScroll: true });
+  }
+}
+window.addEventListener('hashchange', route);
+route(true);
+</script>
+</body>
+</html>
