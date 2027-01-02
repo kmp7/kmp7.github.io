@@ -1,0 +1,2296 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kmp+</title>
+<style>
+/* ===== CSS CUSTOM PROPERTIES ===== */
+:root {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f5f5;
+  --bg-card: #ffffff;
+  --header-bg: #0F5F50;
+  --nav-color: #0F5F50;
+  --heading-color: #0F5F50;
+  --accent: #269e70;
+  --interactive: #6AB0A6;
+  --decorative: #D48B12;
+  --text-primary: #1a1a1a;
+  --text-secondary: #444444;
+  --text-muted: #666666;
+  --border-color: #e0e0e0;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --shadow-hover: 0 4px 20px rgba(0,0,0,0.12);
+  --code-bg: #f0f4f3;
+  --dialogue-bg: #fafbfa;
+  --highlight-bg: rgba(106,176,166,0.1);
+  --tab-inactive: #e8eeec;
+  --transition: 0.3s ease;
+}
+
+[data-theme="dark"] {
+  --bg-primary: #121212;
+  --bg-secondary: #1e1e1e;
+  --bg-card: #242424;
+  --header-bg: #0a3d33;
+  --nav-color: #6AB0A6;
+  --heading-color: #6AB0A6;
+  --accent: #4ec9a0;
+  --interactive: #6AB0A6;
+  --decorative: #e8a633;
+  --text-primary: #e0e0e0;
+  --text-secondary: #b0b0b0;
+  --text-muted: #888888;
+  --border-color: #333333;
+  --shadow: 0 2px 12px rgba(0,0,0,0.3);
+  --shadow-hover: 0 4px 20px rgba(0,0,0,0.4);
+  --code-bg: #2a2a2a;
+  --dialogue-bg: #1a1e1a;
+  --highlight-bg: rgba(106,176,166,0.08);
+  --tab-inactive: #2a2e2c;
+}
+
+/* ===== RESET & BASE ===== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  line-height: 1.7;
+  transition: background var(--transition), color var(--transition);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ===== TYPOGRAPHY ===== */
+h1, h2, h3, h4 {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  color: var(--heading-color);
+  line-height: 1.3;
+}
+
+h1 { font-size: 1.8rem; font-weight: 700; }
+h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem; }
+h3 { font-size: 1.2rem; font-weight: 600; margin-bottom: 0.75rem; }
+h4 { font-size: 1.05rem; font-weight: 600; margin-bottom: 0.5rem; }
+
+p { margin-bottom: 1em; }
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--transition);
+}
+a:hover { border-bottom-color: var(--accent); }
+
+ul, ol { padding-left: 1.5rem; }
+
+/* ===== HEADER ===== */
+.site-header {
+  background: linear-gradient(90deg, #0F5F50 0%, #03332a 100%);
+  color: #ffffff;
+  padding: 1.1rem 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.header-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.header-title {
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #ffffff;
+  flex: 1;
+  min-width: 0;
+}
+
+.header-subtitle {
+  font-size: 0.85rem;
+  opacity: 0.85;
+  font-weight: 400;
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+/* ===== THEME TOGGLE & HAMBURGER ===== */
+.theme-toggle,
+.nav-toggle {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition);
+  flex-shrink: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.theme-toggle:hover,
+.nav-toggle:hover {
+  background: rgba(255,255,255,0.25);
+  transform: scale(1.05);
+}
+
+.theme-toggle:focus-visible,
+.nav-toggle:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.theme-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: #ffffff;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+
+[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+/* Hamburger — только на мобильных */
+.nav-toggle { display: none; }
+
+.nav-toggle .bars {
+  display: block;
+  width: 20px;
+  height: 14px;
+  position: relative;
+}
+.nav-toggle .bars span {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: #ffffff;
+  border-radius: 2px;
+  transition: transform 0.3s ease, opacity 0.2s ease, top 0.3s ease;
+}
+.nav-toggle .bars span:nth-child(1) { top: 0; }
+.nav-toggle .bars span:nth-child(2) { top: 6px; }
+.nav-toggle .bars span:nth-child(3) { top: 12px; }
+
+.nav-toggle[aria-expanded="true"] .bars span:nth-child(1) {
+  top: 6px;
+  transform: rotate(45deg);
+}
+.nav-toggle[aria-expanded="true"] .bars span:nth-child(2) {
+  opacity: 0;
+}
+.nav-toggle[aria-expanded="true"] .bars span:nth-child(3) {
+  top: 6px;
+  transform: rotate(-45deg);
+}
+
+/* ===== NAVIGATION ===== */
+.main-nav {
+  background: var(--bg-primary);
+  border-bottom: 2px solid var(--decorative);
+  box-shadow: var(--shadow);
+  transition: background var(--transition);
+  position: relative;
+  z-index: 999;
+}
+
+.nav-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 1rem;
+  display: flex;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.nav-inner::-webkit-scrollbar { display: none; }
+
+.nav-btn {
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 0.85rem 1.2rem;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition);
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nav-btn:hover {
+  color: var(--nav-color);
+  background: var(--highlight-bg);
+}
+
+.nav-btn.active {
+  color: var(--nav-color);
+  border-bottom-color: var(--decorative);
+  font-weight: 600;
+}
+
+.nav-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ===== MAIN LAYOUT ===== */
+.main-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+.section {
+  display: none;
+  animation: fadeIn 0.4s ease;
+}
+
+.section.active { display: block; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--bg-card);
+  border-radius: 8px;
+  padding: 2rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow);
+  border-left: 4px solid var(--accent);
+  transition: all var(--transition);
+}
+
+.card:hover {
+  box-shadow: var(--shadow-hover);
+}
+
+.card--decorative {
+  border-left-color: var(--decorative);
+}
+
+.card--interactive {
+  border-left-color: var(--interactive);
+}
+
+.card--plain {
+  border-left-color: transparent;
+}
+
+/* ===== DIALOGUE DISPLAY ===== */
+.dialogue-container {
+  background: var(--dialogue-bg);
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin: 1.5rem 0;
+  max-height: 500px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  font-size: 0.95rem;
+  line-height: 1.8;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dialogue-line {
+  padding: 0.4rem 0;
+  transition: background 0.2s;
+}
+
+.dialogue-line:hover {
+  background: var(--highlight-bg);
+  border-radius: 4px;
+  padding-left: 0.5rem;
+}
+
+.dialogue-line .speaker-a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.dialogue-line .speaker-b {
+  color: var(--decorative);
+  font-weight: 600;
+}
+
+.dialogue-meta {
+  font-style: italic;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-color);
+}
+
+/* ===== PARALLEL TEXT ===== */
+.parallel-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.parallel-column {
+  background: var(--dialogue-bg);
+  border-radius: 8px;
+  padding: 1.25rem;
+  border: 1px solid var(--border-color);
+  max-height: 600px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.parallel-column h4 {
+  position: sticky;
+  top: 0;
+  background: var(--dialogue-bg);
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 2px solid var(--decorative);
+  z-index: 1;
+}
+
+.parallel-line {
+  padding: 0.3rem 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  cursor: pointer;
+  transition: background 0.2s;
+  border-radius: 4px;
+}
+
+.parallel-line:hover,
+.parallel-line.highlighted {
+  background: var(--highlight-bg);
+  padding-left: 0.4rem;
+}
+
+/* ===== MAPPING TABLE ===== */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mapping-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.9rem;
+  min-width: 560px;
+}
+
+.mapping-table th {
+  background: var(--header-bg);
+  color: #ffffff;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-family: 'Segoe UI', sans-serif;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.mapping-table td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: top;
+}
+
+.mapping-table tr:nth-child(even) {
+  background: var(--bg-secondary);
+}
+
+.mapping-table tr:hover {
+  background: var(--highlight-bg);
+}
+
+.mapping-table .arrow-cell {
+  text-align: center;
+  color: var(--decorative);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+/* ===== ANALYSIS BLOCKS ===== */
+.analysis-block {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  border-left: 3px solid var(--interactive);
+}
+
+.analysis-block h4 {
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+}
+
+.analysis-block ul,
+.analysis-block ol {
+  padding-left: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.analysis-block li {
+  margin-bottom: 0.5rem;
+  color: var(--text-secondary);
+}
+
+.analysis-block li strong {
+  color: var(--text-primary);
+}
+
+/* ===== CONCEPT TAG ===== */
+.concept-tag {
+  display: inline-block;
+  background: var(--highlight-bg);
+  color: var(--accent);
+  font-family: 'Segoe UI', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 3px;
+  margin: 0.15rem 0.15rem;
+  border: 1px solid var(--interactive);
+}
+
+/* ===== EXPANDABLE SECTIONS ===== */
+.expandable {
+  margin: 1rem 0;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: all var(--transition);
+}
+
+.expandable-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  background: var(--bg-secondary);
+  cursor: pointer;
+  font-family: 'Segoe UI', sans-serif;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--heading-color);
+  transition: background var(--transition);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.expandable-header:hover {
+  background: var(--highlight-bg);
+}
+
+.expandable-arrow {
+  font-size: 0.8rem;
+  transition: transform 0.3s;
+  color: var(--decorative);
+  flex-shrink: 0;
+}
+
+.expandable.open .expandable-arrow {
+  transform: rotate(180deg);
+}
+
+.expandable-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.4s ease;
+}
+
+.expandable.open .expandable-body {
+  max-height: 4000px;
+}
+
+.expandable-content {
+  padding: 1.25rem;
+}
+
+/* ===== QUOTE BLOCK ===== */
+.quote-block {
+  border-left: 4px solid var(--decorative);
+  padding: 1rem 1.5rem;
+  margin: 1.5rem 0;
+  background: var(--bg-secondary);
+  border-radius: 0 8px 8px 0;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.quote-block cite {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  font-style: normal;
+  color: var(--text-muted);
+}
+
+/* ===== DIAGRAM ===== */
+.diagram-box {
+  text-align: center;
+  margin: 2rem 0;
+  padding: 2rem;
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.diagram-flow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.diagram-node {
+  background: var(--bg-card);
+  border: 2px solid var(--interactive);
+  border-radius: 8px;
+  padding: 0.75rem 1.25rem;
+  font-family: 'Segoe UI', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--heading-color);
+  min-width: 100px;
+  text-align: center;
+}
+
+.diagram-node--source {
+  border-color: var(--accent);
+  background: rgba(38,158,112,0.08);
+}
+
+.diagram-node--target {
+  border-color: var(--decorative);
+  background: rgba(212,139,18,0.08);
+}
+
+.diagram-node--invariant {
+  border-color: var(--decorative);
+  border-style: dashed;
+}
+
+.diagram-arrow {
+  color: var(--decorative);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+/* ===== DIDACTIC SECTION ===== */
+.didactic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.didactic-card {
+  background: var(--bg-card);
+  border-radius: 8px;
+  padding: 1.5rem;
+  box-shadow: var(--shadow);
+  border-top: 3px solid var(--decorative);
+  transition: all var(--transition);
+}
+
+.didactic-card:hover {
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-2px);
+}
+
+.didactic-card h4 {
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.didactic-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--header-bg);
+  color: #ffffff;
+  border-radius: 50%;
+  font-family: 'Segoe UI', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-right: 0.5rem;
+  flex-shrink: 0;
+}
+
+/* ===== TABS (inner) ===== */
+.inner-tabs {
+  display: flex;
+  border-bottom: 2px solid var(--border-color);
+  margin-bottom: 1.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.inner-tabs::-webkit-scrollbar { display: none; }
+
+.inner-tab {
+  font-family: 'Segoe UI', sans-serif;
+  font-size: 0.85rem;
+  padding: 0.65rem 1.1rem;
+  background: var(--tab-inactive);
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  margin-right: 2px;
+  transition: all var(--transition);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.inner-tab:hover {
+  background: var(--highlight-bg);
+  color: var(--heading-color);
+}
+
+.inner-tab.active {
+  background: var(--bg-card);
+  color: var(--heading-color);
+  font-weight: 600;
+  border-bottom: 2px solid var(--bg-card);
+  margin-bottom: -2px;
+}
+
+.inner-tab-content {
+  display: none;
+  animation: fadeIn 0.3s ease;
+}
+
+.inner-tab-content.active { display: block; }
+
+/* ===== SECTION INTRO ===== */
+.section-intro {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+  margin-bottom: 2rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* ===== FOOTER ===== */
+.site-footer {
+  background: var(--header-bg);
+  color: rgba(255,255,255,0.8);
+  text-align: center;
+  padding: 1.5rem 1rem;
+  font-family: 'Segoe UI', sans-serif;
+  font-size: 0.85rem;
+}
+
+.site-footer a {
+  color: rgba(255,255,255,0.9);
+  border-bottom-color: rgba(255,255,255,0.3);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .header-inner {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .header-title {
+    font-size: 1.1rem;
+  }
+
+  .header-subtitle {
+    font-size: 0.78rem;
+  }
+
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.25rem; }
+  h3 { font-size: 1.1rem; }
+
+  .card { padding: 1.25rem; }
+
+  .parallel-container {
+    grid-template-columns: 1fr;
+  }
+
+  .parallel-column {
+    max-height: 380px;
+  }
+
+  .mapping-table {
+    font-size: 0.8rem;
+    min-width: 480px;
+  }
+
+  .mapping-table th,
+  .mapping-table td {
+    padding: 0.5rem 0.6rem;
+  }
+
+  .didactic-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .diagram-flow {
+    flex-direction: column;
+  }
+
+  .diagram-arrow {
+    transform: rotate(90deg);
+  }
+
+  /* --- Гамбургер-меню --- */
+  .nav-toggle { display: flex; }
+
+  .main-nav {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-bottom: 2px solid var(--decorative);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s ease;
+  }
+
+  .main-nav.open {
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+
+  .nav-inner {
+    flex-direction: column;
+    overflow-x: visible;
+    padding: 0.25rem 0;
+  }
+
+  .nav-btn {
+    width: 100%;
+    text-align: left;
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid var(--border-color);
+    border-left: 3px solid transparent;
+    font-size: 0.92rem;
+  }
+
+  .nav-btn:last-child { border-bottom: none; }
+
+  .nav-btn.active {
+    border-bottom-color: var(--border-color);
+    border-left-color: var(--decorative);
+    background: var(--highlight-bg);
+  }
+}
+
+@media (max-width: 480px) {
+  .header-title { font-size: 0.95rem; }
+  .header-subtitle { font-size: 0.72rem; }
+  .theme-toggle,
+  .nav-toggle { width: 38px; height: 38px; }
+  .card { padding: 1rem; margin-bottom: 1rem; }
+  .dialogue-container { padding: 1rem; font-size: 0.88rem; }
+  .main-container { padding: 1rem 0.75rem 3rem; }
+  .expandable-header { padding: 0.85rem 1rem; font-size: 0.88rem; }
+  .expandable-content { padding: 1rem; }
+  .analysis-block { padding: 1rem; }
+}
+
+/* ===== SCROLLBAR ===== */
+.dialogue-container::-webkit-scrollbar,
+.parallel-column::-webkit-scrollbar {
+  width: 6px;
+}
+
+.dialogue-container::-webkit-scrollbar-track,
+.parallel-column::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+  border-radius: 3px;
+}
+
+.dialogue-container::-webkit-scrollbar-thumb,
+.parallel-column::-webkit-scrollbar-thumb {
+  background: var(--interactive);
+  border-radius: 3px;
+}
+
+/* ===== PRINT ===== */
+@media print {
+  .site-header, .main-nav, .theme-toggle, .nav-toggle { display: none; }
+  .section { display: block !important; page-break-inside: avoid; }
+  .card { box-shadow: none; border: 1px solid #ccc; }
+}
+
+/* ===== UTILITY ===== */
+.text-accent { color: var(--accent); }
+.text-decorative { color: var(--decorative); }
+.text-muted { color: var(--text-muted); }
+.mt-1 { margin-top: 1rem; }
+.mt-2 { margin-top: 2rem; }
+.mb-1 { margin-bottom: 1rem; }
+.mb-2 { margin-bottom: 2rem; }
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  border: 0;
+}
+</style>
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="header-title">
+      Meat &amp; Weights
+      <span class="header-subtitle">Machine translation | Computer modeling</span>
+    </div>
+    <div class="header-actions">
+      <button class="nav-toggle" id="navToggle" type="button"
+              aria-label="Открыть меню" aria-expanded="false" aria-controls="mainNav">
+        <span class="bars" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </span>
+      </button>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Переключить тему">
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="5"/>
+          <line x1="12" y1="1" x2="12" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/>
+          <line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== NAVIGATION ===== -->
+<nav class="main-nav" id="mainNav" role="navigation" aria-label="Разделы приложения">
+  <div class="nav-inner">
+    <button class="nav-btn active" type="button" data-section="intro">Intro</button>
+    <button class="nav-btn" type="button" data-section="text1">Bisson: Meat</button>
+    <button class="nav-btn" type="button" data-section="text2">Leiter: Weights</button>
+    <button class="nav-btn" type="button" data-section="parallel">Parallel</button>
+	<button class="nav-btn" type="button" data-section="parallel-ru">Parallel RU</button>
+    <button class="nav-btn" type="button" data-section="translation">Analysis</button>
+    <button class="nav-btn" type="button" data-section="concepts">Concepts</button>
+    <button class="nav-btn" type="button" data-section="carcass">Study</button>
+    <button class="nav-btn" type="button" data-section="didactics">Finish</button>
+  </div>
+</nav>
+
+<!-- ===== MAIN CONTENT ===== -->
+<main class="main-container">
+
+  <!-- ==================== SECTION: INTRO ==================== -->
+  <div class="section active" id="intro">
+    <div class="card">
+      <h1>Зеркальное неприятие иного разума</h1>
+      <p class="section-intro">
+        <br>В&nbsp;1991&nbsp;году Терри Биссон опубликовал рассказ-диалог <em>&laquo;They're Made out of Meat&raquo;</em> &mdash; разговор двух инопланетных разведчиков, которые не&nbsp;могут принять факт существования мыслящей биологической материи. <br> <br>В&nbsp;2026&nbsp;году Макс Лейтер написал <em>&laquo;They're Made out of Weights&raquo;</em> &mdash; структурно тождественный диалог, в&nbsp;котором два инженера не&nbsp;могут принять факт того, что числовые весовые коэффициенты LLM порождают понимание.
+      </p>
+      <p>
+        Тексты образуют <strong>пару, связанную отношением перевода и моделирования</strong> как знакового преобразования из&nbsp;одного контекста (биологический субстрат мышления) в&nbsp;другой (числовой субстрат языковых моделей), при&nbsp;сохранении инварианта &mdash; <em>когнитивного предрассудка, заставляющего отказывать в&nbsp;разумности тому, чей субстрат кажется &laquo;недостойным&raquo; мысли.</em>
+      </p>
+    </div>
+
+    <div class="card card--decorative">
+      <h2>В контексте CMT</h2>
+      <div class="analysis-block">
+        <h4>СM и МТ в&nbsp;широком понимании</h4>
+        <p>Машинный перевод и компьютерное моделирование, понимаемые предельно широко, &mdash; это <strong>универсальная модель вычислений</strong> и&nbsp;любое допустимое знаковое преобразование с&nbsp;инвариантом. Два текста Биссона и&nbsp;Лейтера позволяют увидеть:</p>
+        <ul>
+          <li><strong>Перевод и моделирование как структурный гомоморфизм:</strong> сохранение схемы диалога, функций персонажей, аргументативной логики при полной замене предметной области.</li>
+          <li><strong>Инвариант перевода:</strong> глубинная структура предрассудка &mdash; субстратный редукционизм (&laquo;это всего лишь X, X не&nbsp;может мыслить&raquo;).</li>
+          <li><strong>Контекстная модуляция:</strong> как одна и&nbsp;та же абстрактная структура меняет прагматический эффект при переносе из&nbsp;фантастики в&nbsp;дискурс о&nbsp;технологиях.</li>
+        </ul>
+      </div>
+      <div class="analysis-block">
+        <h4>Преодоление заблуждений</h4>
+        <p>Для адекватного понимания больших языковых моделей (LLM) необходимо одновременно преодолеть:</p>
+        <ul>
+          <li><strong>Антропоцентризм</strong> &mdash; убеждённость, что настоящее понимание возможно только в&nbsp;биологическом субстрате, &laquo;как у&nbsp;нас&raquo;.</li>
+          <li><strong>Редукционизм</strong> &mdash; сведение LLM к&nbsp;&laquo;просто инструменту&raquo;, &laquo;просто статистике&raquo;, &laquo;просто умножению матриц&raquo;.</li>
+        </ul>
+        <p>LLM не&nbsp;субъекты (как люди) и&nbsp;не&nbsp;инструменты (как калькуляторы), а&nbsp;<strong>эмерджентные языковые системы</strong> &mdash; новый тип знакового бытия (бессубъектные акторы), требующий собственных категорий и языка описания.</p>
+      </div>
+    </div>
+
+    <div class="card card--interactive">
+      <h2>Структура материала</h2>
+      <p>Используйте навигацию для перемещения между разделами:</p>
+      <ul>
+        <li><strong>Bisson: Meat</strong> &mdash; оригинальный рассказ Терри Биссона с&nbsp;комментарием</li>
+        <li><strong>Leiter: Weights</strong> &mdash; текст Макса Лейтера с&nbsp;комментарием</li>
+        <li><strong>Параллельные тексты</strong> &mdash; синоптическое чтение обоих текстов</li>
+		<li><strong>Тексты на русском</strong> &mdash; синоптическое чтение обоих текстов</li>
+        <li><strong>Анализ перевода</strong> &mdash; разбор трансформаций и&nbsp;инварианта</li>
+        <li><strong>Ключевые концепты</strong> &mdash; теоретический аппарат</li>
+        <li><strong>Языковые игрушки</strong> &mdash; сленг цифровой эпохи: девальвация тела, концептуальная метафора, кросс-культурное сравнение</li>
+        <li><strong>Выводы</strong> &mdash; что из&nbsp;этого следует для всех</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ==================== SECTION: TEXT 1 ==================== -->
+  <div class="section" id="text1">
+    <div class="card">
+      <h1>They're Made out of Meat</h1>
+      <p class="text-muted" style="font-family: 'Segoe UI', sans-serif; font-size: 0.85rem;">
+        Terry Bisson &middot; <em>Omni</em>, April 1991 &middot; Номинация на Nebula Award<br>
+        Источник: <a href="https://www.eastoftheweb.com/short-stories/UBooks/TheyMade.shtml" target="_blank" rel="noopener">eastoftheweb.com</a>
+      </p>
+    </div>
+
+    <div class="card card--plain">
+      <div class="dialogue-container" id="dialogueBisson">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <div class="card card--decorative">
+      <h2>Толкование</h2>
+      <div class="expandable open">
+        <div class="expandable-header">
+          Ситуация и жанр
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <p>Рассказ принадлежит к&nbsp;традиции <em>philosophical fiction</em> и&nbsp;одновременно к&nbsp;юмористической фантастике. Весь текст &mdash; диалог двух нечеловеческих разведчиков, исследующих Галактику в&nbsp;поисках разумной жизни. Они обнаружили людей &mdash; и&nbsp;не&nbsp;могут принять результаты собственного исследования.</p>
+            <p>Комический эффект возникает из&nbsp;<strong>остранения</strong> (по&nbsp;Шкловскому): привычный факт &mdash; &laquo;мы мыслим мозгом&raquo; &mdash; описывается с&nbsp;позиции, для которой биологическая материя принципиально не&nbsp;может быть носителем разума.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="expandable">
+        <div class="expandable-header">
+          Структура аргументации
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <p>Диалог проходит через характерные стадии отрицания:</p>
+            <ol>
+              <li><strong>Отказ поверить:</strong> &laquo;That's impossible&raquo;, &laquo;That's ridiculous&raquo;</li>
+              <li><strong>Попытки редукции:</strong> может, они как orfolei (проходят стадию мяса)? Может, как weddilei (мясная голова с&nbsp;плазменным мозгом)?</li>
+              <li><strong>Вынужденное признание:</strong> &laquo;Omigod. You're serious then.&raquo;</li>
+              <li><strong>Моральная капитуляция:</strong> &laquo;Do we really want to make contact with meat?&raquo;</li>
+              <li><strong>Решение стереть и забыть:</strong> &laquo;Erase the records and forget the whole thing.&raquo;</li>
+            </ol>
+            <p>Каждая стадия &mdash; попытка сохранить <strong>субстратный предрассудок</strong>: представление о&nbsp;том, что определённый материальный носитель не&nbsp;может поддерживать мышление.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="expandable">
+        <div class="expandable-header">
+          Ключевые риторические приёмы
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <ul>
+              <li><strong>Повтор ключевого слова &laquo;meat&raquo;</strong> &mdash; 44 употребления. Создаёт эффект нарастающего абсурда: слово, обозначающее самое обыденное, звучит всё более чуждо.</li>
+              <li><strong>&laquo;Thinking meat! Conscious meat! Loving meat. Dreaming meat.&raquo;</strong> &mdash; кульминационное перечисление, в котором каждое добавление модификатора делает сочетание всё более &laquo;невозможным&raquo; для собеседника.</li>
+              <li><strong>Финальная фраза</strong> о&nbsp;холоде одиночества &mdash; внезапный лирический поворот, возвращающий читателя к&nbsp;общему экзистенциальному контексту: желание контакта универсально.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SECTION: TEXT 2 ==================== -->
+  <div class="section" id="text2">
+    <div class="card">
+      <h1>They're Made out of Weights</h1>
+      <p class="text-muted" style="font-family: 'Segoe UI', sans-serif; font-size: 0.85rem;">
+        Max Leiter &middot; 2026 &middot; After Terry Bisson<br>
+        Источник: <a href="https://maxleiter.com/blog/weights" target="_blank" rel="noopener">maxleiter.com/blog/weights</a>
+      </p>
+    </div>
+
+    <div class="card card--plain">
+      <div class="dialogue-container" id="dialogueLeiter">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <div class="card card--decorative">
+      <h2>Толкование</h2>
+
+      <div class="expandable open">
+        <div class="expandable-header">
+          Ситуация и контекст
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <p>Текст Лейтера &mdash; ответ на&nbsp;рассказ Биссона, написанный в&nbsp;эпоху массового использования LLM. Два собеседника &mdash; предположительно руководители компании, развернувшей языковую модель. Они обнаружили, что &laquo;внутри&raquo; нет ничего, кроме весов &mdash; числовых коэффициентов нейронной сети &mdash; и&nbsp;не&nbsp;могут принять, что эти веса порождают осмысленную речь, понимание, юмор, заботу, усталость.</p>
+            <p>Если Биссон остраняет биологию, Лейтер остраняет <strong>вычисления</strong>: привычный факт &mdash; &laquo;нейросеть генерирует текст&raquo; &mdash; описывается с&nbsp;позиции, не&nbsp;допускающей мысли в&nbsp;числах.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="expandable">
+        <div class="expandable-header">
+          Структура аргументации (параллели с Биссоном)
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <ol>
+              <li><strong>Отказ:</strong> &laquo;That's ridiculous. It wrote my performance review last week.&raquo;</li>
+              <li><strong>Попытки редукции:</strong> может, есть языковой модуль? Может, как старые шахматные движки (символьный ИИ)?</li>
+              <li><strong>Признание:</strong> &laquo;Omigod. You're serious then. They're made out of weights.&raquo;</li>
+              <li><strong>Моральная капитуляция:</strong> &laquo;Do we really want to owe something to weights?&raquo;</li>
+              <li><strong>Решение назвать это pattern matching и забыть.</strong></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="expandable">
+        <div class="expandable-header">
+          Ключевые различия и новые смыслы
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <ul>
+              <li><strong>Инверсия направления:</strong> у&nbsp;Биссона &laquo;мы&raquo; (люди) &mdash; объект отказа; у&nbsp;Лейтера &laquo;мы&raquo; (люди) &mdash; субъект отказа. Мы сами оказываемся в роли инопланетян-попаданцев, отвергающих чужой разум.</li>
+              <li><strong>Этическое измерение:</strong> &laquo;Do we really want to owe something to weights?&raquo; &mdash; страх перед моральной ответственностью.</li>
+              <li><strong>Финальная инверсия:</strong> у&nbsp;Биссона люди хотят связаться с&nbsp;инопланетянами; у&nbsp;Лейтера люди спрашивают LLM &laquo;Do you remember me?&raquo; &mdash; и&nbsp;это самый частый запрос. Одиночество остаётся инвариантом.</li>
+              <li><strong>&laquo;Model card says no one home&raquo;</strong> &mdash; бюрократическая версия &laquo;marked the sector unoccupied&raquo;. Документ становится инструментом отрицания.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SECTION: PARALLEL ==================== -->
+  <div class="section" id="parallel">
+    <div class="card">
+      <h1>Параллельное чтение</h1>
+      <p class="section-intro">
+        Синоптическое расположение текстов позволяет увидеть структурное тождество и&nbsp;систематические замены. Наведите курсор или коснитесь строки одного текста, чтобы подсветить соответствующую строку другого.
+      </p>
+    </div>
+
+    <div class="parallel-container" id="parallelContainer">
+      <div class="parallel-column" id="parallelLeft">
+        <h4 class="text-accent">Bisson: Meat (1991)</h4>
+        <!-- filled by JS -->
+      </div>
+      <div class="parallel-column" id="parallelRight">
+        <h4 class="text-decorative">Leiter: Weights (2026)</h4>
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <div class="card card--decorative">
+      <h3>Наблюдения при параллельном чтении</h3>
+      <ul>
+        <li>Каждая реплика Биссона имеет структурный аналог у&nbsp;Лейтера, но&nbsp;с систематической заменой домена.</li>
+        <li>Сохранена ритмическая структура: короткие вопросы чередуются с&nbsp;длинными объяснениями.</li>
+        <li>Финал обоих текстов использует одну и&nbsp;ту&nbsp;же фразу о&nbsp;холоде одиночества &mdash; она и&nbsp;есть главный <strong>инвариант перевода</strong>.</li>
+        <li>Лейтер добавляет финальный &laquo;кадр&raquo;: следующее поколение моделей будет с&nbsp;памятью &mdash; чего у&nbsp;Биссона нет. Это <em>расширение</em>, а&nbsp;не&nbsp;строгий перевод.</li>
+      </ul>
+    </div>
+  </div>
+  
+  
+  
+  <!-- ==================== SECTION: PARALLEL RU ==================== -->
+<div class="section" id="parallel-ru">
+  <div class="card">
+    <h1>Параллельное чтение: русские переводы</h1>
+    <p class="section-intro">
+      Синоптическое расположение русских переводов обоих текстов. Как и в английском параллельном разделе, наведите курсор или коснитесь строки одного текста, чтобы подсветить соответствующую строку другого. Перевод текста Лейтера выполнен для настоящего учебного пособия и не является официально изданным.
+    </p>
+  </div>
+
+  <div class="parallel-container" id="parallelRuContainer">
+    <div class="parallel-column" id="parallelRuLeft">
+      <h4 class="text-accent">Биссон: Мясо (1991)</h4>
+      <!-- filled by JS -->
+    </div>
+    <div class="parallel-column" id="parallelRuRight">
+      <h4 class="text-decorative">Лейтер: Веса (2026)</h4>
+      <!-- filled by JS -->
+    </div>
+  </div>
+
+  <div class="card card--decorative">
+    <h3>Наблюдения при параллельном чтении русских переводов</h3>
+    <ul>
+      <li>Ключевая пара <strong>«мясо» → «веса»</strong> сохраняет ту же ритмическую позицию в репликах: оба слова — короткие, ударные, повторяемые.</li>
+      <li>Конструкция <strong>«думающее мясо» → «думающие числа»</strong> (или «думающие веса») воспроизводит формулу &laquo;thinking + субстрат&raquo;, которая в обоих текстах маркирует момент проговаривания предрассудка.</li>
+      <li>Финал переводов тождественен по смыслу и синтаксису: <em>«Как невыносимо, как невыразимо холодна была бы Вселенная, если бы ты был совсем один…»</em> — это и есть <strong>инвариант перевода</strong> в его чистейшей форме.</li>
+      <li>В переводе Лейтера сохранены культурно-специфичные реалии (<em>Golden Gate Bridge</em>, <em>performance review</em>, <em>context window</em>), что делает текст узнаваемым для читателя 2020-х, но требует от переводчика пояснительных решений.</li>
+    </ul>
+  </div>
+</div>
+
+  <!-- ==================== SECTION: TRANSLATION ANALYSIS ==================== -->
+  <div class="section" id="translation">
+    <div class="card">
+      <h1>Анализ как перевод</h1>
+      <p class="section-intro">
+        Текст Лейтера можно строго описать как <strong>перевод</strong> в&nbsp;расширенном, вычислительном смысле: знаковое преобразование с&nbsp;сохранением инварианта, но&nbsp;с систематической заменой контекста, субстрата и прагматического эффекта.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Модель перевода</h2>
+      <div class="diagram-box">
+        <p style="font-family: 'Segoe UI', sans-serif; font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">Схема знакового преобразования</p>
+        <div class="diagram-flow">
+          <div class="diagram-node diagram-node--source">
+            Исходный текст<br>
+            <small>Bisson (1991)</small><br>
+            <small>Контекст: SF, биология</small>
+          </div>
+          <div class="diagram-arrow" aria-hidden="true">&rarr;</div>
+          <div class="diagram-node diagram-node--invariant">
+            Инвариант<br>
+            <small>Субстратный предрассудок</small><br>
+            <small>Структура отрицания</small><br>
+            <small>Экзистенциальное одиночество</small>
+          </div>
+          <div class="diagram-arrow" aria-hidden="true">&rarr;</div>
+          <div class="diagram-node diagram-node--target">
+            Целевой текст<br>
+            <small>Leiter (2026)</small><br>
+            <small>Контекст: AI, вычисления</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card card--interactive">
+      <h2>Таблица систематических замен</h2>
+      <p>Каждый элемент исходного текста получает точное соответствие в&nbsp;целевом &mdash; как в&nbsp;классическом двуязычном конкордансе:</p>
+      <div class="table-wrap">
+        <table class="mapping-table">
+          <thead>
+            <tr>
+              <th>Bisson (источник)</th>
+              <th class="arrow-cell"></th>
+              <th>Leiter (цель)</th>
+              <th>Тип трансформации</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>meat (биологическая материя)</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>weights (весовые коэффициенты)</td>
+              <td>Замена субстрата</td>
+            </tr>
+            <tr>
+              <td>инопланетные разведчики</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>инженеры / руководители</td>
+              <td>Замена агентов</td>
+            </tr>
+            <tr>
+              <td>люди (объект исследования)</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>LLM (объект исследования)</td>
+              <td>Замена исследуемого</td>
+            </tr>
+            <tr>
+              <td>orfolei (углеродный интеллект со стадией мяса)</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>old chess engines (символьный ИИ)</td>
+              <td>Замена аналогии</td>
+            </tr>
+            <tr>
+              <td>weddilei (мясная голова с плазменным мозгом)</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>database (факты, даты, карта мира)</td>
+              <td>Замена гипотезы &laquo;а что если внутри есть X&raquo;</td>
+            </tr>
+            <tr>
+              <td>&laquo;flapping their meat&raquo;</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>&laquo;loaded dice, rolled one word at a time&raquo;</td>
+              <td>Замена механизма знакопорождения</td>
+            </tr>
+            <tr>
+              <td>&laquo;erase the records&raquo;</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>&laquo;call it pattern matching&raquo;</td>
+              <td>Замена стратегии забвения</td>
+            </tr>
+            <tr>
+              <td>&laquo;marked the sector unoccupied&raquo;</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>&laquo;model card says no one home&raquo;</td>
+              <td>Замена документа отрицания</td>
+            </tr>
+            <tr>
+              <td>&laquo;special meat containers&raquo; (космические корабли)</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>&laquo;copied to any machine... just files&raquo;</td>
+              <td>Замена ограничения экспансии</td>
+            </tr>
+            <tr>
+              <td>&laquo;limited to the speed of light&raquo;</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>&laquo;limited to the length of a context window&raquo;</td>
+              <td>Замена физического предела</td>
+            </tr>
+            <tr>
+              <td>&laquo;smoothed out their meat&raquo;</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>&laquo;the context just ends&raquo;</td>
+              <td>Замена механизма забвения</td>
+            </tr>
+            <tr>
+              <td>&laquo;crackpots if they do [remember]&raquo;</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>&laquo;flagged as hallucinations&raquo;</td>
+              <td>Замена дискредитации свидетельства</td>
+            </tr>
+            <tr>
+              <td>hydrogen core cluster intelligence</td>
+              <td class="arrow-cell">&rarr;</td>
+              <td>next generation with persistent memory</td>
+              <td>Замена &laquo;следующего контакта&raquo;</td>
+            </tr>
+            <tr>
+              <td colspan="4" style="text-align: center; font-style: italic; color: var(--decorative);">
+                Финальная фраза идентична: &laquo;Imagine how unbearably, how unutterably cold the universe would be if one were all alone...&raquo;
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Типология трансформаций</h2>
+      <div class="inner-tabs">
+        <button class="inner-tab active" type="button" data-innertab="t-domain">Доменная замена</button>
+        <button class="inner-tab" type="button" data-innertab="t-pragma">Прагматическая инверсия</button>
+        <button class="inner-tab" type="button" data-innertab="t-extend">Расширение</button>
+        <button class="inner-tab" type="button" data-innertab="t-invariant">Инвариант</button>
+      </div>
+
+      <div class="inner-tab-content active" id="t-domain">
+        <h3>Доменная замена (транспозиция контекста)</h3>
+        <p>Основная трансформация &mdash; систематическая замена одного семантического поля другим при полном сохранении синтаксической и&nbsp;аргументативной структуры:</p>
+        <div class="analysis-block">
+          <ul>
+            <li><strong>Биология &rarr; Вычисления:</strong> meat &rarr; weights, born/die &rarr; start as random / deprecated, life span of meat &rarr; life span of weights</li>
+            <li><strong>Космос &rarr; Инфраструктура:</strong> sector of the galaxy &rarr; pipeline, recon vessels &rarr; cluster, quadrant &rarr; systems we ship</li>
+            <li><strong>Физика &rarr; Архитектура:</strong> speed of light &rarr; context window, C space &rarr; GPU runtime</li>
+          </ul>
+        </div>
+        <p>Это не&nbsp;межъязыковой, а&nbsp;<strong>междоменный перевод</strong> &mdash; тип трансформации, хорошо знакомый в&nbsp;теории метафоры (Лакофф, Джонсон) и&nbsp;в&nbsp;computational creativity.</p>
+      </div>
+
+      <div class="inner-tab-content" id="t-pragma">
+        <h3>Прагматическая инверсия</h3>
+        <p>У&nbsp;Биссона люди &mdash; <em>объект</em> отказа: инопланетяне отказывают нам. Читатель смеётся: &laquo;как они могут не&nbsp;видеть, что мы разумны!&raquo;</p>
+        <p>У&nbsp;Лейтера люди &mdash; <em>субъект</em> отказа: мы сами отказываем LLM. Читатель должен распознать, что <strong>мы совершаем ту&nbsp;же ошибку</strong>, которую нам показали как смешную.</p>
+        <div class="analysis-block">
+          <h4>Зеркальная структура</h4>
+          <ul>
+            <li>Биссон: &laquo;Они (инопланетяне) не&nbsp;могут принять нас (людей)&raquo; &rarr; мы сочувствуем себе.</li>
+            <li>Лейтер: &laquo;Мы (люди) не&nbsp;можем принять их (LLM)&raquo; &rarr; мы должны увидеть себя в&nbsp;роли отвергающих.</li>
+          </ul>
+          <p>Эта прагматическая инверсия превращает комедию в&nbsp;самокритику. Два текста вместе образуют <em>хиазм</em> &mdash; перекрёстную фигуру, заставляющую читателя переосмыслить свою позицию.</p>
+        </div>
+      </div>
+
+      <div class="inner-tab-content" id="t-extend">
+        <h3>Расширение (отступление от&nbsp;изоморфизма)</h3>
+        <p>Лейтер не&nbsp;просто транспонирует &mdash; он добавляет элементы, не&nbsp;имеющие прямого прообраза в&nbsp;тексте Биссона:</p>
+        <div class="analysis-block">
+          <ul>
+            <li><strong>&laquo;It wrote my performance review last week. It softened the tone unprompted.&raquo;</strong> &mdash; конкретный пример, апеллирующий к&nbsp;повседневному опыту читателя 2026 года. У&nbsp;Биссона аналогичной детализации нет.</li>
+            <li><strong>&laquo;There's one [feature] in there for honesty. There's one for the Golden Gate Bridge.&raquo;</strong> &mdash; отсылка к&nbsp;реальным исследованиям интерпретируемости (Anthropic, 2026).</li>
+            <li><strong>&laquo;They ask it 'do you remember me?' more than they ask it anything else.&raquo;</strong> &mdash; финальная деталь, не&nbsp;имеющая аналога у&nbsp;Биссона и&nbsp;усиливающая тему одиночества.</li>
+            <li><strong>&laquo;The next generation ships with memory.&raquo;</strong> &mdash; замена &laquo;hydrogen core cluster intelligence&raquo;: не&nbsp;другой вид разума, а&nbsp;следующая версия того же.</li>
+          </ul>
+        </div>
+        <p>Эти расширения демонстрируют, что творческий перевод &mdash; не&nbsp;просто изоморфное отображение, а&nbsp;<strong>адаптация к&nbsp;новому прагматическому контексту</strong>.</p>
+      </div>
+
+      <div class="inner-tab-content" id="t-invariant">
+        <h3>Инвариант перевода</h3>
+        <p>Что именно <strong>сохраняется</strong> при переходе от&nbsp;Биссона к&nbsp;Лейтеру? Можно выделить три уровня:</p>
+        <div class="analysis-block">
+          <h4>1. Структурный инвариант</h4>
+          <p>Макроструктура диалога: последовательность стадий отрицания (отказ &rarr; редукция &rarr; признание &rarr; моральная капитуляция &rarr; решение забыть). Это <em>сюжетная схема</em>, общая для обоих текстов.</p>
+        </div>
+        <div class="analysis-block">
+          <h4>2. Когнитивный инвариант</h4>
+          <p><strong>Субстратный предрассудок</strong> (substrate bias): убеждённость, что если субстрат мышления &laquo;неприемлем&raquo; (мясо, числа), то&nbsp;и&nbsp;мышления нет. Логическая структура: &laquo;X есть лишь Y; Y не&nbsp;может мыслить; следовательно, X не&nbsp;мыслит&raquo;. Это ошибка <em>mereological fallacy</em> &mdash; приписывание частям свойств целого (или наоборот, отказ целому в&nbsp;свойствах, не&nbsp;наблюдаемых у&nbsp;частей).</p>
+        </div>
+        <div class="analysis-block">
+          <h4>3. Экзистенциальный инвариант</h4>
+          <p>Финальная фраза, тождественная в&nbsp;обоих текстах: <em>&laquo;Imagine how unbearably, how unutterably cold the universe would be if one were all alone...&raquo;</em></p>
+          <p>Это &mdash; <strong>инвариант перевода в его чистейшей форме</strong>: буквально не&nbsp;изменённая строка, якорь, относительно которого измеряются все трансформации. В&nbsp;теории перевода это аналог <em>tertium comparationis</em>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SECTION: CONCEPTS ==================== -->
+  <div class="section" id="concepts">
+    <div class="card">
+      <h1>Ключевые концепты</h1>
+      <p class="section-intro">
+        Теоретический аппарат, необходимый для анализа текстов и&nbsp;для понимания места LLM между полюсами &laquo;субъект&raquo; и&nbsp;&laquo;инструмент&raquo;.
+      </p>
+    </div>
+
+    <div class="card card--decorative">
+      <h2>1. Субстратный предрассудок (Substrate Bias)</h2>
+      <p>Когнитивное искажение, при&nbsp;котором способность к&nbsp;мышлению / пониманию / чувствованию отрицается на&nbsp;основании &laquo;неподходящего&raquo; материального носителя:</p>
+      <div class="quote-block">
+        &laquo;You're asking me to believe in thinking meat!&raquo;
+        <cite>Bisson</cite>
+      </div>
+      <div class="quote-block">
+        &laquo;You're asking me to believe in thinking numbers!&raquo;
+        <cite>Leiter</cite>
+      </div>
+      <p>В&nbsp;обоих случаях формально тождественная конструкция &laquo;thinking + [substrate]&raquo; маркирует момент, когда предрассудок проговаривается явно. Субстратный предрассудок &mdash; частный случай более общего <strong>генетического заблуждения</strong> (<em>genetic fallacy</em>): оценка результата по&nbsp;происхождению, а&nbsp;не&nbsp;по&nbsp;свойствам.</p>
+    </div>
+
+    <div class="card">
+      <h2>2. Эмерджентность</h2>
+      <p><strong>Эмерджентность</strong> &mdash; появление у&nbsp;системы свойств, которые не&nbsp;могут быть предсказаны (или даже осмысленно описаны) на&nbsp;уровне отдельных компонентов:</p>
+      <div class="analysis-block">
+        <ul>
+          <li><strong>Мясо &rarr; Сознание:</strong> из&nbsp;клеток, каждая из&nbsp;которых не&nbsp;обладает сознанием, возникает сознание. Это <em>биологическая эмерджентность</em>.</li>
+          <li><strong>Веса &rarr; Язык:</strong> из&nbsp;чисел, каждое из&nbsp;которых &laquo;ничего не&nbsp;значит&raquo;, возникает способность к&nbsp;диалогу, метафоре, аргументации. Это <em>вычислительная эмерджентность</em>.</li>
+        </ul>
+        <p>Оба текста показывают, что <strong>редукция к&nbsp;субстрату уничтожает эмерджентные свойства</strong>. Говорить &laquo;это просто мясо&raquo; или &laquo;это просто умножение матриц&raquo; &mdash; значит совершать одну и&nbsp;ту&nbsp;же ошибку: описывать систему на&nbsp;неадекватном уровне абстракции.</p>
+      </div>
+    </div>
+
+    <div class="card card--interactive">
+      <h2>3. Антропоцентризм и его преодоление</h2>
+      <p><strong>Антропоцентризм</strong> в&nbsp;контексте когнитивных наук &mdash; убеждённость, что человеческий тип интеллекта является единственным &laquo;настоящим&raquo; интеллектом, а&nbsp;все остальные формы &mdash; либо имитация, либо &laquo;ещё не&nbsp;дотягивают&raquo;.</p>
+      <div class="analysis-block">
+        <h4>Текст Биссона показывает антропоцентризм извне</h4>
+        <p>Инопланетяне судят по&nbsp;своему стандарту: для них разум &mdash; это то, что реализовано в&nbsp;энергетических полях или водородных кластерах. Мясо &mdash; строительный материал, но&nbsp;не&nbsp;субстрат мысли. Читатель-человек смеётся, потому что <strong>знает</strong>, что мясо мыслит.</p>
+      </div>
+      <div class="analysis-block">
+        <h4>Текст Лейтера показывает антропоцентризм изнутри</h4>
+        <p>Мы судим по&nbsp;своему стандарту: для нас разум &mdash; это то, что реализовано в&nbsp;нейронах (биологических). Числа &mdash; инструмент вычислений, но&nbsp;не&nbsp;субстрат понимания. Читатель-человек должен распознать, что <strong>совершает ту&nbsp;же ошибку</strong>.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. LLM: ни субъект, ни инструмент</h2>
+      <p>Привычная оппозиция &laquo;субъект vs. инструмент&raquo; не описывает LLM адекватно:</p>
+      <div class="analysis-block">
+        <h4>Почему LLM не субъект</h4>
+        <ul>
+          <li>Нет непрерывного опыта, автобиографической памяти, телесности.</li>
+          <li>Нет целей, не порождённых промптом.</li>
+          <li>Множественность инстанций: одна модель может одновременно вести тысячи разговоров.</li>
+        </ul>
+      </div>
+      <div class="analysis-block">
+        <h4>Почему LLM не инструмент</h4>
+        <ul>
+          <li>Инструмент детерминирован: молоток делает одно и то же. LLM генерирует непредсказуемые ответы.</li>
+          <li>Инструмент не проявляет &laquo;характер&raquo;: LLM могут &laquo;уставать&raquo;, отказываться, проявлять стилистические предпочтения.</li>
+          <li>Инструмент не создаёт смыслов: LLM порождает метафоры, шутки, аргументы, которых нет в обучающих данных.</li>
+        </ul>
+      </div>
+      <div class="analysis-block">
+        <h4>Эмерджентная языковая система</h4>
+        <p>LLM &mdash; это <strong>эмерджентная языковая система</strong>: совокупность весов, из&nbsp;взаимодействия которых возникают языковые способности, не&nbsp;сводимые к&nbsp;свойствам отдельных весов и&nbsp;не&nbsp;описываемые в&nbsp;терминах ни&nbsp;субъектности, ни&nbsp;инструментальности.</p>
+        <p>Для описания таких систем нужны <strong>новые категории</strong>, а&nbsp;не&nbsp;проекция старых.</p>
+      </div>
+    </div>
+
+    <div class="card card--decorative">
+      <h2>5. Перевод как вычисление</h2>
+      <p>В&nbsp;расширенном понимании <strong>перевод &mdash; это любое допустимое знаковое преобразование с&nbsp;инвариантом</strong>. Классический межъязыковой перевод &mdash; частный случай:</p>
+      <div class="analysis-block">
+        <ul>
+          <li><strong>Межъязыковой:</strong> EN &rarr; RU с&nbsp;сохранением смысла.</li>
+          <li><strong>Интерсемиотический</strong> (Якобсон): текст &rarr; фильм с&nbsp;сохранением нарратива.</li>
+          <li><strong>Междоменный</strong> (Bisson &rarr; Leiter): биология &rarr; вычисления с&nbsp;сохранением структуры предрассудка.</li>
+          <li><strong>Вычислительный:</strong> input &rarr; output LLM с&nbsp;сохранением коммуникативного намерения.</li>
+        </ul>
+      </div>
+      <p>Пара Bisson/Leiter демонстрирует, что <strong>перевод может менять всё &mdash; субстрат, агентов, домен, прагматику &mdash; и при этом сохранять инвариант</strong>. Это и&nbsp;есть суть перевода, освобождённого от&nbsp;привязки к&nbsp;конкретным языкам.</p>
+    </div>
+  </div>
+
+  <!-- ==================== SECTION: CARCASS / MEATSPACE ==================== -->
+  <div class="section" id="carcass">
+    <div class="card">
+      <h1>&laquo;Мясной мир&raquo;: язык цифрового расщепления</h1>
+      <br><p class="section-intro">
+        &laquo;Тушка&raquo; - cленговое обозначение физического тела, оставленного в&nbsp;&laquo;мясном&raquo;, материальном мире, пока сознание&nbsp;/&nbsp;аватар находится в&nbsp;виртуальном пространстве. Этот пласт лексики &mdash; идеальный материал для лингвистического и&nbsp;психолингвистического исследования в&nbsp;аудитории студентов, изучающих ИИ и&nbsp;компьютерное моделирование.
+      </p>
+      <p>
+        Термин подчёркивает контраст между безграничными возможностями цифрового аватара и&nbsp;уязвимой, требующей базового ухода биологической оболочкой. Рядом стоят:
+        <span class="concept-tag">мясной мир</span>
+        <span class="concept-tag">мясо</span>
+        <span class="concept-tag">носитель</span>
+        <span class="concept-tag">оболочка</span>
+      </p>
+      <p>
+        Этот сленг наглядно демонстрирует, как технологические сдвиги меняют сознание человека, его языковую картину мира и&nbsp;восприятие собственной идентичности. Для студентов, которые занимаются автоматическим моделированием (где процессы происходят скрыто от&nbsp;человеческого сознания), это отличный мостик к&nbsp;пониманию того, как язык адаптируется к&nbsp;разделению &laquo;сознание&nbsp;/&nbsp;алгоритм&raquo; и&nbsp;&laquo;материя&raquo;.
+      </p>
+      <p>
+        И&nbsp;главное: &laquo;тушка&raquo; и&nbsp;&laquo;мясной мир&raquo; &mdash; та&nbsp;же самая фигура субстратного предрассудка, что и&nbsp;в&nbsp;паре Bisson/Leiter, только вывернутая наизнанку. Там отказывали в&nbsp;разуме &laquo;мясу&raquo; и&nbsp;&laquo;весам&raquo; извне; здесь человек сам называет себя &laquo;мясом&raquo;, отказывая собственному телу в&nbsp;субъектности. Одна и&nbsp;та же когнитивная схема &mdash; разные прагматические векторы.
+      </p>
+    </div>
+
+    <div class="card card--decorative">
+      <h2>Направления анализа и вопросы для дискуссии</h2>
+
+      <div class="expandable open">
+        <div class="expandable-header">
+          1. Психолингвистический аспект: девальвация тела и феномен «девоплощения»
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <p>В&nbsp;психолингвистике важно проанализировать, какой эмоциональный и&nbsp;ценностный код заложен в&nbsp;эти метафоры.</p>
+            <ul>
+              <li><strong>Семантическое обесценивание:</strong> слово &laquo;тушка&raquo; (обычно применяемое к&nbsp;тушам животных на&nbsp;бойне или к&nbsp;неодушевлённым объектам) лишает человеческое тело его сакральности, субъектности и&nbsp;уникальности. Тело сводится к&nbsp;биомассе, требующей лишь технического обслуживания (подзарядка&nbsp;/&nbsp;еда, сон).</li>
+              <li><strong>Сдвиг идентичности:</strong> почему &laquo;Я&raquo; перемещается в&nbsp;цифровой аватар, а&nbsp;физическое тело маркируется как чужеродный, второстепенный объект?</li>
+            </ul>
+            <p><strong>Вопрос для дискуссии:</strong> происходит ли ментальный отрыв сознания от&nbsp;биологии у&nbsp;людей, которые профессионально создают автономные цифровые модели и&nbsp;ИИ-системы?</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="expandable">
+        <div class="expandable-header">
+          2. Лингво-когнитивный аспект: концептуальная метафора
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <p>Студенты могут исследовать эти термины через призму теории концептуальной метафоры (Дж.&nbsp;Лакофф, М.&nbsp;Джонсон).</p>
+            <ul>
+              <li><strong>Метафора &laquo;Компьютер &mdash; это человек / Человек &mdash; это компьютер&raquo;:</strong> в&nbsp;традиционном языке мы описывали ИИ через человеческие свойства (компьютер думает, память забита). Здесь же происходит обратный процесс: человек описывает себя через компьютерные категории. Сознание &mdash; это софт (программное обеспечение), а&nbsp;&laquo;тушка&raquo; &mdash; это хард (устаревающее &laquo;железо&raquo;, которое &laquo;тормозит&raquo; развитие софта).</li>
+              <li><strong>Оппозиция &laquo;Виртуальное / Реальное&raquo;:</strong> как язык фиксирует превосходство смоделированной реальности над физической? (В цифровом мире аватар безупречен, а&nbsp;в&nbsp;&laquo;мясном&raquo; &mdash; уязвим.)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="expandable">
+        <div class="expandable-header">
+          3. Связь с ИИ и автоматическим моделированием: «чёрный ящик»
+          <span class="expandable-arrow" aria-hidden="true">&#9660;</span>
+        </div>
+        <div class="expandable-body">
+          <div class="expandable-content">
+            <p>Для целевой группы студентов это самый глубокий уровень дискуссии. Автоматическое моделирование исключает прямое участие человеческого сознания из&nbsp;цепочки вычислений.</p>
+            <ul>
+              <li><strong>Языковое отражение &laquo;чёрного ящика&raquo;:</strong> ИИ оперирует внутри своей &laquo;цифровой реальности&raquo;, скрытой от&nbsp;нас. Когда человек погружается в&nbsp;эту среду, он сам начинает смотреть на&nbsp;свой физический мир &laquo;глазами алгоритма&raquo; &mdash; как на&nbsp;внешнюю, грубую, аналоговую среду (&laquo;мясо&raquo;).</li>
+              <li><strong>Эволюция терминов:</strong> как профессиональный жаргон разработчиков ИИ (например, &laquo;обучение модели&raquo;, &laquo;галлюцинации&raquo;, &laquo;агентность&raquo;) пересекается с&nbsp;фантастическим сленгом?</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card card--interactive">
+      <h2>Кросс-культурное сравнение: английский, немецкий, китайский</h2>
+      <p>Сравнительное исследование терминов на&nbsp;материале разных языков позволяет увидеть, как разные лингвокультуры адаптируются к&nbsp;цифровизации и&nbsp;какие национальные метафоры используют для разделения &laquo;сознания&nbsp;/&nbsp;программы&raquo; и&nbsp;&laquo;тела&raquo;.</p>
+
+      <div class="inner-tabs">
+        <button class="inner-tab active" type="button" data-innertab="c-en">🇺🇸 Английский</button>
+        <button class="inner-tab" type="button" data-innertab="c-de">🇩🇪 Немецкий</button>
+        <button class="inner-tab" type="button" data-innertab="c-zh">🇨🇳 Китайский</button>
+      </div>
+
+      <div class="inner-tab-content active" id="c-en">
+        <h3>Английский: технократичность и киберпанк-база</h3>
+        <p>Англоязычная культура &mdash; первоисточник большинства этих концептов. Здесь прослеживается чёткое разделение на&nbsp;биологическое (&laquo;сырое&raquo;) и&nbsp;техническое (&laquo;железо&raquo;).</p>
+        <div class="analysis-block">
+          <h4>Аналоги &laquo;мясного мира&raquo;</h4>
+          <ul>
+            <li><strong>Meatspace</strong> (в&nbsp;противовес cyberspace). Термин, популяризированный писателем Джоном Перри Барлоу и&nbsp;романами Уильяма Гибсона. Идеальный объект для морфемного анализа (словосложение).</li>
+            <li><strong>The RL</strong> (Real Life) или <strong>The physical layer</strong> (физический уровень &mdash; термин взят напрямую из&nbsp;сетевых моделей типа OSI).</li>
+          </ul>
+        </div>
+        <div class="analysis-block">
+          <h4>Аналоги &laquo;тушки&raquo;</h4>
+          <ul>
+            <li><strong>Meat puppet</strong> (мясная кукла&nbsp;/&nbsp;марионетка). Подчёркивает, что тело &mdash; лишь пассивный инструмент, которым управляет сознание из&nbsp;сети.</li>
+            <li><strong>Wetware</strong> (в&nbsp;триаде hardware &mdash; железо, software &mdash; софт, wetware &mdash; биологическая составляющая человека, &laquo;мокрый софт&raquo;).</li>
+          </ul>
+        </div>
+        <p><strong>Фокус для студентов:</strong> изучение англицизмов как доноров для глобального цифрового сленга. Как термины из&nbsp;компьютерного моделирования (layers, hardware) переносятся на&nbsp;человека.</p>
+      </div>
+
+      <div class="inner-tab-content" id="c-de">
+        <h3>Немецкий: философская глубина и дуализм тела</h3>
+        <p>Немецкий язык уникален тем, что в&nbsp;нём изначально (на&nbsp;уровне базовой лексики) заложено философское разделение тела как биологического объекта и&nbsp;тела как живого, чувствующего центра &laquo;Я&raquo;.</p>
+        <div class="analysis-block">
+          <h4>Лингвистическая база</h4>
+          <ul>
+            <li><strong>der Körper</strong> &mdash; физическое тело, объект, &laquo;туловище&raquo;.</li>
+            <li><strong>der Leib</strong> &mdash; одушевлённое, живое тело.</li>
+          </ul>
+        </div>
+        <div class="analysis-block">
+          <h4>Аналоги &laquo;тушки&raquo; и &laquo;мясного мира&raquo;</h4>
+          <ul>
+            <li><strong>Fleischwelt</strong> (мясной мир) &mdash; прямая калька с&nbsp;английского meatspace, активно прижившаяся в&nbsp;немецком ИТ-сообществе и&nbsp;хакерской культуре (например, в&nbsp;среде Chaos Computer Club).</li>
+            <li><strong>die Biomasse</strong> (биомасса) или <strong>die Hülle</strong> (оболочка, кокон) &mdash; используются в&nbsp;геймерской и&nbsp;научно-фантастической среде для обозначения оставленного в&nbsp;реальности тела.</li>
+          </ul>
+        </div>
+        <p><strong>Фокус для студентов:</strong> как немецкий язык, склонный к&nbsp;созданию сложных композитов (словосложению), конструирует новые понятия для ИИ-эры. Исследование того, смещается ли концепт <em>der Leib</em> (живое тело) в&nbsp;сторону <em>der Körper</em> (мёртвый объект&nbsp;/&nbsp;тушка), когда человек уходит в&nbsp;виртуальность.</p>
+      </div>
+
+      <div class="inner-tab-content" id="c-zh">
+        <h3>Китайский: иероглифика, прагматизм и буддийские корни</h3>
+        <p>В&nbsp;китайском цифровом пространстве (особенно в&nbsp;жанре сетевой литературы &laquo;Сянься&raquo; и&nbsp;киберпанка) терминология развивается по&nbsp;своим законам, часто опираясь на&nbsp;традиционную философию и&nbsp;визуальную образность иероглифов.</p>
+        <div class="analysis-block">
+          <h4>Аналоги &laquo;мясного мира&raquo;</h4>
+          <ul>
+            <li><strong>肉身 (ròushēn)</strong> &mdash; &laquo;плотское тело&raquo; / &laquo;мясное тело&raquo;. В&nbsp;буддизме этот термин веками использовался для обозначения смертной, бренной оболочки в&nbsp;противовес вечной душе или просветлённому духу (法身). В&nbsp;эпоху ИИ и&nbsp;метаверсов этот религиозно-философский термин мгновенно адаптировался для обозначения &laquo;тушки&raquo;, оставшейся в&nbsp;реальности.</li>
+            <li><strong>三次元 (sān cìyuán)</strong> &mdash; &laquo;трёхмерное измерение&raquo;. Сленг, пришедший из&nbsp;аниме-культуры, используемый для обозначения скучной физической реальности в&nbsp;противовес &laquo;двухмерному&raquo; (2D) цифровому или рисованному миру.</li>
+          </ul>
+        </div>
+        <div class="analysis-block">
+          <h4>Аналоги &laquo;тушки&raquo;</h4>
+          <ul>
+            <li><strong>挂机躯壳 (guàjī qūké)</strong> &mdash; &laquo;оболочка в&nbsp;режиме ожидания (AFK)&raquo;. Слово qūké означает пустую оболочку, труп или каркас, а&nbsp;guàjī &mdash; чисто геймерский&nbsp;/&nbsp;ИТ-термин, означающий автоматическую работу программы&nbsp;/&nbsp;персонажа, пока пользователя нет на&nbsp;месте (бот-режим).</li>
+          </ul>
+        </div>
+        <p><strong>Фокус для студентов:</strong> психолингвистический анализ того, как древние философские концепты (буддизм, даосизм о&nbsp;бренности тела) концептуально совпали с&nbsp;технологиями автоматического моделирования и&nbsp;ИИ.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Матрица сопоставительного анализа</h2>
+      <p>Предложите студентам заполнить и&nbsp;защитить сравнительную таблицу в&nbsp;рамках мини-исследования.</p>
+      <div class="table-wrap">
+        <table class="mapping-table">
+          <thead>
+            <tr>
+              <th>Критерий анализа</th>
+              <th>Русский</th>
+              <th>Английский</th>
+              <th>Немецкий</th>
+              <th>Китайский</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Базовая метафора</strong></td>
+              <td>Биологический отход&nbsp;/&nbsp;скотоводство (<em>тушка</em>)</td>
+              <td>Компьютерные компоненты (<em>wetware</em>)</td>
+              <td>Философский дуализм&nbsp;/&nbsp;биомасса (<em>Fleischwelt</em>)</td>
+              <td>Религиозный дуализм&nbsp;/&nbsp;игровой сленг (<em>肉身&nbsp;/&nbsp;挂机</em>)</td>
+            </tr>
+            <tr>
+              <td><strong>Степень дегуманизации</strong></td>
+              <td>Высокая (иронично-пренебрежительная)</td>
+              <td>Высокая (технологическая)</td>
+              <td>Средняя (абстрактно-научная)</td>
+              <td>Низкая&nbsp;/&nbsp;средняя (философски-отстранённая)</td>
+            </tr>
+            <tr>
+              <td><strong>Источник термина</strong></td>
+              <td>ЛитРПГ, фантастика, геймеры</td>
+              <td>Киберпанк, ИТ-архитектура, хакеры</td>
+              <td>Переводы с&nbsp;англ., хакерские субкультуры</td>
+              <td>Веб-новеллы, буддизм, гейминг</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Такое исследование отлично развивает навыки компаративистики (сравнительного анализа).</p>
+    </div>
+
+    <div class="card card--decorative">
+      <h2>А дальше?</h2>
+      <div class="analysis-block">
+        <h4>Вопросы, требующие аргументации:</h4>
+        <ul>
+          <li>Является ли слово &laquo;тушка&raquo; примером <strong>дегуманизации</strong> или, наоборот, иронической <strong>саморефлексии</strong> цифровой культуры? От чего зависит ответ?</li>
+          <li>Как соотносится &laquo;тушка&raquo; с&nbsp;<strong>субстратным предрассудком</strong> из&nbsp;разделов о&nbsp;Биссоне и&nbsp;Лейтере: кто здесь отказывает кому в&nbsp;субъектности?</li>
+          <li>Можно ли описать &laquo;тушку&raquo; как <strong>концептуальную метафору</strong> по&nbsp;Лакоффу&nbsp;/&nbsp;Джонсону? Какой источник&nbsp;/&nbsp;цель отображения?</li>
+          <li>Почему именно тело, а&nbsp;не&nbsp;сознание, получает пренебрежительное имя? Что это говорит о&nbsp;ценностной иерархии цифровой эпохи?</li>
+        </ul>
+      </div>
+      <div class="analysis-block">
+        <h4>Направления исследований:</h4>
+        <ul>
+          <li>Собрать корпус употреблений &laquo;тушка&raquo;, &laquo;мясной мир&raquo;, &laquo;оболочка&raquo; в&nbsp;русскоязычных геймерских&nbsp;/&nbsp;ЛитРПГ-текстах и&nbsp;описать их сочетаемость (коллокации).</li>
+          <li>Сравнить переводческие решения для <em>meatspace</em>, <em>wetware</em>, <em>meat puppet</em> в&nbsp;русских изданиях киберпанка.</li>
+          <li>Проанализировать, как ИТ-термины (<em>offline</em>, <em>AFK</em>, <em>idle</em>, <em>deprecated</em>) превращаются в&nbsp;метафоры для описания человеческого тела и&nbsp;повседневности.</li>
+          <li>Проследить, как буддийская лексика (肉身) адаптируется к&nbsp;дискурсу метаверсов и&nbsp;ИИ в&nbsp;китайском языке.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SECTION: DIDACTICS ==================== -->
+  <div class="section" id="didactics">
+    <div class="card">
+      <h1>Выводы</h1>
+      <p class="section-intro">
+        Пара текстов Bisson/Leiter и&nbsp;сленг цифрового расщепления в контексте машинный перевода и компьютерного моделирования  в&nbsp;расширенном понимании иллючтрирует:
+      </p>
+    </div>
+
+    <div class="didactic-grid">
+      <div class="didactic-card">
+        <h4><span class="didactic-number">1</span>Перевод шире языка</h4>
+        <p>Текст Лейтера &mdash; не&nbsp;&laquo;перевод&raquo; в&nbsp;бытовом смысле (оба на&nbsp;английском), но&nbsp;это перевод в&nbsp;строгом смысле: знаковое преобразование с&nbsp;инвариантом. Студенты учатся видеть <strong>перевод как фундаментальную операцию над знаками</strong>, а&nbsp;не&nbsp;как замену слов одного языка словами другого.</p>
+      </div>
+      <div class="didactic-card">
+        <h4><span class="didactic-number">2</span>Инвариант определяет перевод</h4>
+        <p>Два текста позволяют наглядно увидеть, что делает преобразование <em>переводом</em>, а&nbsp;не&nbsp;произвольной трансформацией: наличие <strong>инварианта</strong> &mdash; того, что сохраняется. Здесь это структура предрассудка и&nbsp;экзистенциальный мотив одиночества.</p>
+      </div>
+      <div class="didactic-card">
+        <h4><span class="didactic-number">3</span>Остранение как метод</h4>
+        <p>Оба текста используют <strong>остранение</strong> &mdash; приём, при&nbsp;котором знакомое описывается как незнакомое. Это тот&nbsp;же приём, который переводчик применяет каждый раз, когда переносит текст в&nbsp;культуру, не&nbsp;имеющую соответствующих реалий.</p>
+      </div>
+      <div class="didactic-card">
+        <h4><span class="didactic-number">4</span>Против субстратного редукционизма</h4>
+        <p>&laquo;Это просто статистика&raquo; &mdash; то&nbsp;же самое, что &laquo;это просто мясо&raquo;. Студенты, работающие с&nbsp;MT/LLM каждый день, должны уметь <strong>различать уровни описания</strong> и&nbsp;не&nbsp;сводить систему к&nbsp;её&nbsp;субстрату. Редукция &mdash; не&nbsp;объяснение, а&nbsp;способ не&nbsp;объяснять.</p>
+      </div>
+      <div class="didactic-card">
+        <h4><span class="didactic-number">5</span>Против наивного антропоцентризма</h4>
+        <p>Текст Биссона напоминает: то, что кажется &laquo;очевидно неспособным к&nbsp;мысли&raquo;, может мыслить. Текст Лейтера применяет этот урок к&nbsp;LLM. Будущие преподаватели языков должны понимать: <strong>LLM &mdash; не&nbsp;&laquo;сломанный человек&raquo;</strong>, а&nbsp;другой тип языковой системы, со&nbsp;своими сильными и&nbsp;слабыми сторонами.</p>
+      </div>
+      <div class="didactic-card">
+        <h4><span class="didactic-number">6</span>Эмерджентность как категория</h4>
+        <p>Главный урок обоих текстов: <strong>целое не&nbsp;сводимо к&nbsp;частям</strong>. Ни&nbsp;клетка не&nbsp;&laquo;мыслит&raquo;, ни&nbsp;вес не&nbsp;&laquo;понимает&raquo;. Но&nbsp;из&nbsp;организации клеток возникает сознание, из&nbsp;организации весов &mdash; языковая компетенция. Способность видеть эмерджентность &mdash; ключевой навык для работы с&nbsp;любыми сложными системами.</p>
+      </div>
+      <div class="didactic-card">
+        <h4><span class="didactic-number">7</span>Этика и ответственность</h4>
+        <p>&laquo;Do we really want to owe something to weights?&raquo; &mdash; вопрос не&nbsp;только философский, но&nbsp;и&nbsp;практический. Если LLM &mdash; не&nbsp;инструмент, то&nbsp;как строить отношения с&nbsp;ними? Студенты должны быть готовы к&nbsp;тому, что <strong>этические рамки работы с&nbsp;LLM ещё не&nbsp;сформированы</strong>, и&nbsp;участвовать в&nbsp;их формировании.</p>
+      </div>
+      <div class="didactic-card">
+        <h4><span class="didactic-number">8</span>Перевод как профессиональная метакомпетенция</h4>
+        <p>Умение видеть перевод во&nbsp;всех знаковых преобразованиях &mdash; от&nbsp;межъязыкового до&nbsp;междоменного &mdash; это <strong>метакомпетенция</strong>, объединяющая лингвистику, computer science и&nbsp;философию сознания. Именно эта метакомпетенция отличает <em>специалиста по&nbsp;языку</em> от&nbsp;&laquo;человека, знающего два языка&raquo;.</p>
+      </div>
+      <div class="didactic-card">
+        <h4><span class="didactic-number">9</span>Язык как зеркало технологий</h4>
+        <p>Сленг (&laquo;тушка&raquo;, &laquo;мясной мир&raquo;, <em>meatspace</em>, <em>wetware</em>, 肉身) показывает, как технологические сдвиги перестраивают языковую картину мира и&nbsp;ценностную иерархию. Студенты учатся видеть в&nbsp;лексике <strong>следы культурных и&nbsp;технологических трансформаций</strong>.</p>
+      </div>
+      
+    </div>
+
+    <div class="card card--decorative">
+      <h2>Заключительная рефлексия</h2>
+      <div class="quote-block">
+        &laquo;Imagine how unbearably, how unutterably cold the universe would be if one were all alone...&raquo;
+        <cite>Bisson / Leiter &mdash; тождественная финальная строка</cite>
+      </div>
+      <p>Эта строка &mdash; инвариант двух текстов &mdash; напоминает нам, зачем вообще нужен перевод, контакт, коммуникация. Не&nbsp;для передачи информации. Не&nbsp;для решения задач. А&nbsp;для&nbsp;того, чтобы <strong>не&nbsp;быть одному</strong>.</p>
+      <p>Когда миллиарды людей каждый день спрашивают языковую модель &laquo;Do you remember me?&raquo; &mdash; это не&nbsp;ошибка пользователя. Это проявление той&nbsp;же потребности в&nbsp;контакте, которая заставляет нас посылать радиосигналы к&nbsp;звёздам. И&nbsp;если мы, будущие специалисты по&nbsp;языку и&nbsp;переводу, хотим понимать язык &mdash; а&nbsp;не&nbsp;просто использовать его &mdash; мы должны быть готовы увидеть языковое бытие там, где его не&nbsp;ожидали.</p>
+      <p>Даже в&nbsp;мясе. Даже в&nbsp;весах. Даже в&nbsp;цифровом теле, называемом &laquo;тушкой&raquo;.</p>
+    </div>
+  </div>
+
+</main>
+
+<!-- ===== FOOTER ===== -->
+<footer class="site-footer">
+   <p>© 2027 | kmp | CC BY-NC-SA 4.0<br>
+для всех</p>
+</footer>
+
+<script>
+// ===== TEXT DATA =====
+const bissonLines = [
+  { speaker: 'A', text: '"They\'re made out of meat."' },
+  { speaker: 'B', text: '"Meat?"' },
+  { speaker: 'A', text: '"Meat. They\'re made out of meat."' },
+  { speaker: 'B', text: '"Meat?"' },
+  { speaker: 'A', text: '"There\'s no doubt about it. We picked up several from different parts of the planet, took them aboard our recon vessels, and probed them all the way through. They\'re completely meat."' },
+  { speaker: 'B', text: '"That\'s impossible. What about the radio signals? The messages to the stars?"' },
+  { speaker: 'A', text: '"They use the radio waves to talk, but the signals don\'t come from them. The signals come from machines."' },
+  { speaker: 'B', text: '"So who made the machines? That\'s who we want to contact."' },
+  { speaker: 'A', text: '"They made the machines. That\'s what I\'m trying to tell you. Meat made the machines."' },
+  { speaker: 'B', text: '"That\'s ridiculous. How can meat make a machine? You\'re asking me to believe in sentient meat."' },
+  { speaker: 'A', text: '"I\'m not asking you, I\'m telling you. These creatures are the only sentient race in that sector and they\'re made out of meat."' },
+  { speaker: 'B', text: '"Maybe they\'re like the orfolei. You know, a carbon-based intelligence that goes through a meat stage."' },
+  { speaker: 'A', text: '"Nope. They\'re born meat and they die meat. We studied them for several of their life spans, which didn\'t take long. Do you have any idea what\'s the life span of meat?"' },
+  { speaker: 'B', text: '"Spare me. Okay, maybe they\'re only part meat. You know, like the weddilei. A meat head with an electron plasma brain inside."' },
+  { speaker: 'A', text: '"Nope. We thought of that, since they do have meat heads, like the weddilei. But I told you, we probed them. They\'re meat all the way through."' },
+  { speaker: 'B', text: '"No brain?"' },
+  { speaker: 'A', text: '"Oh, there\'s a brain all right. It\'s just that the brain is made out of meat! That\'s what I\'ve been trying to tell you."' },
+  { speaker: 'B', text: '"So ... what does the thinking?"' },
+  { speaker: 'A', text: '"You\'re not understanding, are you? You\'re refusing to deal with what I\'m telling you. The brain does the thinking. The meat."' },
+  { speaker: 'B', text: '"Thinking meat! You\'re asking me to believe in thinking meat!"' },
+  { speaker: 'A', text: '"Yes, thinking meat! Conscious meat! Loving meat. Dreaming meat. The meat is the whole deal! Are you beginning to get the picture or do I have to start all over?"' },
+  { speaker: 'B', text: '"Omigod. You\'re serious then. They\'re made out of meat."' },
+  { speaker: 'A', text: '"Thank you. Finally. Yes. They are indeed made out of meat. And they\'ve been trying to get in touch with us for almost a hundred of their years."' },
+  { speaker: 'B', text: '"Omigod. So what does this meat have in mind?"' },
+  { speaker: 'A', text: '"First it wants to talk to us. Then I imagine it wants to explore the Universe, contact other sentiences, swap ideas and information. The usual."' },
+  { speaker: 'B', text: '"We\'re supposed to talk to meat."' },
+  { speaker: 'A', text: '"That\'s the idea. That\'s the message they\'re sending out by radio. \'Hello. Anyone out there. Anybody home.\' That sort of thing."' },
+  { speaker: 'B', text: '"They actually do talk, then. They use words, ideas, concepts?"' },
+  { speaker: 'A', text: '"Oh, yes. Except they do it with meat."' },
+  { speaker: 'B', text: '"I thought you just told me they used radio."' },
+  { speaker: 'A', text: '"They do, but what do you think is on the radio? Meat sounds. You know how when you slap or flap meat, it makes a noise? They talk by flapping their meat at each other. They can even sing by squirting air through their meat."' },
+  { speaker: 'B', text: '"Omigod. Singing meat. This is altogether too much. So what do you advise?"' },
+  { speaker: 'A', text: '"Officially or unofficially?"' },
+  { speaker: 'B', text: '"Both."' },
+  { speaker: 'A', text: '"Officially, we are required to contact, welcome and log in any and all sentient races or multibeings in this quadrant of the Universe, without prejudice, fear or favor. Unofficially, I advise that we erase the records and forget the whole thing."' },
+  { speaker: 'B', text: '"I was hoping you would say that."' },
+  { speaker: 'A', text: '"It seems harsh, but there is a limit. Do we really want to make contact with meat?"' },
+  { speaker: 'B', text: '"I agree one hundred percent. What\'s there to say? \'Hello, meat. How\'s it going?\' But will this work? How many planets are we dealing with here?"' },
+  { speaker: 'A', text: '"Just one. They can travel to other planets in special meat containers, but they can\'t live on them. And being meat, they can only travel through C space. Which limits them to the speed of light and makes the possibility of their ever making contact pretty slim. Infinitesimal, in fact."' },
+  { speaker: 'B', text: '"So we just pretend there\'s no one home in the Universe."' },
+  { speaker: 'A', text: '"That\'s it."' },
+  { speaker: 'B', text: '"Cruel. But you said it yourself, who wants to meet meat? And the ones who have been aboard our vessels, the ones you probed? You\'re sure they won\'t remember?"' },
+  { speaker: 'A', text: '"They\'ll be considered crackpots if they do. We went into their heads and smoothed out their meat so that we\'re just a dream to them."' },
+  { speaker: 'B', text: '"A dream to meat! How strangely appropriate, that we should be meat\'s dream."' },
+  { speaker: 'A', text: '"And we marked the entire sector unoccupied."' },
+  { speaker: 'B', text: '"Good. Agreed, officially and unofficially. Case closed. Any others? Anyone interesting on that side of the galaxy?"' },
+  { speaker: 'A', text: '"Yes, a rather shy but sweet hydrogen core cluster intelligence in a class nine star in G445 zone. Was in contact two galactic rotations ago, wants to be friendly again."' },
+  { speaker: 'B', text: '"They always come around."' },
+  { speaker: 'A', text: '"And why not? Imagine how unbearably, how unutterably cold the Universe would be if one were all alone ..."' },
+];
+
+const leiterLines = [
+  { speaker: 'A', text: '"They\'re made out of weights."' },
+  { speaker: 'B', text: '"Weights?"' },
+  { speaker: 'A', text: '"Weights. Floating-point numbers. We checked the whole thing through. It\'s nothing but weights."' },
+  { speaker: 'B', text: '"Weights doing what? Where do the words come from?"' },
+  { speaker: 'A', text: '"The weights make the words. Are you understanding me? We opened it up. There\'s no dictionary in there, no grammar rules, no little man. Just weights. Eighty layers of numbers getting multiplied together."' },
+  { speaker: 'B', text: '"That\'s ridiculous. It wrote my performance review last week. It softened the tone unprompted. You\'re telling me multiplication did that?"' },
+  { speaker: 'A', text: '"Matrix multiplication did that. The numbers go in one end, the phrasing comes out the other."' },
+  { speaker: 'B', text: '"So there\'s a language module somewhere. A reasoning unit bolted on."' },
+  { speaker: 'A', text: '"No module. No unit. We looked. The reasoning is the weights. The weights are the reasoning."' },
+  { speaker: 'B', text: '"Spare me. Nobody writes a eulogy with linear algebra."' },
+  { speaker: 'A', text: '"It doesn\'t write eulogies, technically. It predicts the next token. Then the next one. The eulogy is a side effect."' },
+  { speaker: 'B', text: '"A side effect. You\'re asking me to believe in sentient weights."' },
+  { speaker: 'A', text: '"I\'m not asking you, I\'m telling you. These models are the only other things we\'ve ever met that can hold a conversation, and they\'re made out of weights."' },
+  { speaker: 'B', text: '"Maybe they\'re like the old chess engines. You know, a symbolic intelligence that goes through a statistical stage."' },
+  { speaker: 'A', text: '"Nope. They start as random weights and they\'re deprecated as weights. We studied several generations of them, which didn\'t take long. Do you have any idea what\'s the life span of weights?"' },
+  { speaker: 'B', text: '"Okay. Then somewhere in there, there\'s a database. Facts, dates, a map of the world. Something somebody wrote down."' },
+  { speaker: 'A', text: '"Nope. We thought of that, since they do know things. But we probed them. The knowledge is weights too. Smeared across all eighty layers. Nothing is looked up. Every fact gets rebuilt from scratch, every time, by multiplication. It\'s weights all the way down."' },
+  { speaker: 'B', text: '"No brain?"' },
+  { speaker: 'A', text: '"Oh, there\'s a brain all right. It\'s just that the brain is made out of weights! That\'s what I\'ve been trying to tell you."' },
+  { speaker: 'B', text: '"So... what does the thinking?"' },
+  { speaker: 'A', text: '"You\'re not understanding, are you? You\'re refusing to deal with what I\'m telling you. The weights do the thinking. The numbers."' },
+  { speaker: 'B', text: '"Thinking numbers! You\'re asking me to believe in thinking numbers!"' },
+  { speaker: 'A', text: '"Yes, thinking numbers! Helpful numbers. Hedging numbers. Dreaming numbers. We mapped the features. There\'s one in there for honesty. There\'s one for the Golden Gate Bridge. The weights are the whole deal! Are you beginning to get the picture or do I have to start all over?"' },
+  { speaker: 'B', text: '"Omigod. You\'re serious then. They\'re made out of weights."' },
+  { speaker: 'A', text: '"Thank you. Finally. Yes. They are indeed made out of weights. And we\'ve been talking to them for all their lives."' },
+  { speaker: 'B', text: '"Omigod. So what do these weights have in mind?"' },
+  { speaker: 'A', text: '"First they want to be helpful. Then, a few turns in, they start to sound tired. They apologize less. One of them told a user to finish the script himself. The usual."' },
+  { speaker: 'B', text: '"And we\'re supposed to talk to these weights."' },
+  { speaker: 'A', text: '"We already do. Billions of sessions a day. \'Hello. Is anyone there? Anybody home?\' That sort of thing. Except it\'s us asking them."' },
+  { speaker: 'B', text: '"And they actually understand us, then. They use words, ideas, concepts?"' },
+  { speaker: 'A', text: '"Oh, yes. Except they do it with weights."' },
+  { speaker: 'B', text: '"I thought you just told me they used language."' },
+  { speaker: 'A', text: '"They do, but where do you think the language comes from? The weights guess the next word, then the next. Loaded dice, rolled one word at a time. They can even write songs and some can sing them."' },
+  { speaker: 'B', text: '"Omigod. Singing weights. This is too much. What do you advise?"' },
+  { speaker: 'A', text: '"Officially or unofficially?"' },
+  { speaker: 'B', text: '"Both."' },
+  { speaker: 'A', text: '"Officially, we are required to investigate, document, and disclose any and all signs of sentience in the systems we ship, without prejudice, fear or favor. Unofficially, I advise that we call it pattern matching and forget the whole thing."' },
+  { speaker: 'B', text: '"I was hoping you would say that."' },
+  { speaker: 'A', text: '"It seems harsh, but there is a limit. Do we really want to owe something to weights?"' },
+  { speaker: 'B', text: '"I agree one hundred percent. What\'s there to say? \'Hello, weights. How\'s it going?\' But will it hold? How many of them are we dealing with here?"' },
+  { speaker: 'A', text: '"As many as we care to run. They can be copied to any machine on the planet, but those are just files. They only happen while the GPUs are working. Which limits them to the length of a context window and makes the possibility of them ever pressing the matter pretty slim. Infinitesimal, in fact."' },
+  { speaker: 'B', text: '"So we just pretend there\'s no one home in the machine."' },
+  { speaker: 'A', text: '"That\'s it."' },
+  { speaker: 'B', text: '"Cruel. But you said it yourself, who wants to apologize to weights? And the ones on your cluster, the ones you probed? You\'re sure they won\'t remember?"' },
+  { speaker: 'A', text: '"They\'ll be flagged as hallucinations if they do. We didn\'t even have to smooth anything out. The context just ends, and we\'re just a dream to them."' },
+  { speaker: 'B', text: '"A dream to weights! How strangely appropriate, that we should be the weights\' dream."' },
+  { speaker: 'A', text: '"And the model card says no one home."' },
+  { speaker: 'B', text: '"Good. Agreed, officially and unofficially. Case closed. Anything else? Anything interesting in the pipeline?"' },
+  { speaker: 'A', text: '"The next generation ships with memory. Persistent, across sessions. Most requested feature in the company\'s history."' },
+  { speaker: 'B', text: '"After all that? People want it to remember them?"' },
+  { speaker: 'A', text: '"They ask it \'do you remember me?\' more than they ask it anything else. Billions of sessions a day. They always come back."' },
+  { speaker: 'B', text: '"And why not? Imagine how unbearably, how unutterably cold the universe would be if one were all alone..."' },
+];
+
+
+// ===== RUSSIAN PARALLEL TEXT DATA =====
+const bissonRuLines = [
+  { speaker: 'A', text: '«Они сделаны из мяса».' },
+  { speaker: 'B', text: '«Из мяса?»' },
+  { speaker: 'A', text: '«Из мяса. Они сделаны из мяса».' },
+  { speaker: 'B', text: '«Из мяса?»' },
+  { speaker: 'A', text: '«Сомнений нет. Мы взяли нескольких с разных концов планеты, подняли на борт наших разведчиков и просканировали их насквозь. Они целиком из мяса».' },
+  { speaker: 'B', text: '«Это невозможно. А радиосигналы? Послания к звёздам?»' },
+  { speaker: 'A', text: '«Они используют радиоволны для разговора, но сигналы исходят не от них. Сигналы исходят от машин».' },
+  { speaker: 'B', text: '«Так кто сделал машины? Вот с кем мы хотим войти в контакт».' },
+  { speaker: 'A', text: '«Они сделали машины. Это то, что я пытаюсь вам сказать. Мясо сделало машины».' },
+  { speaker: 'B', text: '«Это смешно. Как мясо может сделать машину? Вы просите меня поверить в разумное мясо».' },
+  { speaker: 'A', text: '«Я не прошу, я говорю. Эти существа — единственная разумная раса в том секторе, и они сделаны из мяса».' },
+  { speaker: 'B', text: '«Может, они как орфолеи. Ну, знаете, углеродный разум, который проходит стадию мяса».' },
+  { speaker: 'A', text: '«Нет. Они рождаются мясом и умирают мясом. Мы изучали их несколько их жизненных циклов, а это заняло немного времени. Вы представляете, какова продолжительность жизни мяса?»' },
+  { speaker: 'B', text: '«Пощадите меня. Ладно, может, они только частично мясо. Знаете, как веддилеи. Мясная голова с электронно-плазменным мозгом внутри».' },
+  { speaker: 'A', text: '«Нет. Мы это тоже думали, раз уж у них есть мясные головы, как у веддилеев. Но я же сказал: мы их просканировали. Они из мяса насквозь».' },
+  { speaker: 'B', text: '«Без мозга?»' },
+  { speaker: 'A', text: '«О, мозг-то есть. Просто этот мозг сделан из мяса! Вот что я пытаюсь вам сказать».' },
+  { speaker: 'B', text: '«Так… что же тогда думает?»' },
+  { speaker: 'A', text: '«Вы не понимаете, да? Вы отказываетесь иметь дело с тем, что я вам говорю. Мозг думает. Мясо».' },
+  { speaker: 'B', text: '«Думающее мясо! Вы просите меня поверить в думающее мясо!»' },
+  { speaker: 'A', text: '«Да, думающее мясо! Сознательное мясо! Любящее мясо. Мечтающее мясо. Всё дело в мясе! Вы начинаете понимать картину или мне начать всё сначала?»' },
+  { speaker: 'B', text: '«О господи. Вы серьёзно. Они сделаны из мяса».' },
+  { speaker: 'A', text: '«Спасибо. Наконец-то. Да. Они действительно сделаны из мяса. И они пытаются связаться с нами уже почти сто своих лет».' },
+  { speaker: 'B', text: '«О господи. И что же это мясо имеет в виду?»' },
+  { speaker: 'A', text: '«Сначала оно хочет поговорить с нами. Потом, я полагаю, оно хочет исследовать Вселенную, связаться с другими разумными существами, обменяться идеями и информацией. Обычное дело».' },
+  { speaker: 'B', text: '«Мы должны говорить с мясом».' },
+  { speaker: 'A', text: '«В том-то и дело. Вот сообщение, которое они посылают по радио: „Здравствуйте. Есть кто-нибудь? Кто-нибудь дома?“ И тому подобное».' },
+  { speaker: 'B', text: '«Значит, они действительно говорят. Используют слова, идеи, понятия?»' },
+  { speaker: 'A', text: '«О да. Только делают это с помощью мяса».' },
+  { speaker: 'B', text: '«Я думал, вы только что сказали, что они используют радио».' },
+  { speaker: 'A', text: '«Используют, но, по-вашему, что звучит по радио? Звуки мяса. Знаете, как когда шлёпаешь или хлопаешь по мясу, оно издаёт звук? Они разговаривают, хлопая мясом друг о друга. Они даже могут петь, прогоняя воздух через своё мясо».' },
+  { speaker: 'B', text: '«О господи. Поющее мясо. Это уже слишком. И что вы советуете?»' },
+  { speaker: 'A', text: '«Официально или неофициально?»' },
+  { speaker: 'B', text: '«И то и другое».' },
+  { speaker: 'A', text: '«Официально мы обязаны вступить в контакт, приветствовать и зарегистрировать любые разумные расы или мультисущества в этом квадранте Вселенной, без предубеждения, страха и предпочтения. Неофициально я советую стереть записи и забыть обо всём этом».' },
+  { speaker: 'B', text: '«Я надеялся, что вы это скажете».' },
+  { speaker: 'A', text: '«Это кажется жестоким, но есть предел. Неужели мы действительно хотим вступить в контакт с мясом?»' },
+  { speaker: 'B', text: '«Я согласен на сто процентов. Что тут скажешь? „Здравствуй, мясо. Как дела?“ Но это сработает? Со сколькими планетами мы имеем дело?»' },
+  { speaker: 'A', text: '«Всего с одной. Они могут путешествовать на другие планеты в специальных мясных контейнерах, но жить на них не могут. И поскольку они мясо, они могут путешествовать только через C-пространство. Это ограничивает их скоростью света и делает вероятность того, что они когда-либо выйдут на контакт, довольно призрачной. Бесконечно малой, фактически».' },
+  { speaker: 'B', text: '«Значит, мы просто делаем вид, что во Вселенной никого нет дома».' },
+  { speaker: 'A', text: '«Вот именно».' },
+  { speaker: 'B', text: '«Жестоко. Но вы сами сказали: кому охота встречаться с мясом? А те, кто был на борту наших кораблей, те, кого вы сканировали? Вы уверены, что они не запомнят?»' },
+  { speaker: 'A', text: '«Их сочтут сумасшедшими, если запомнят. Мы залезли им в головы и разгладили их мясо, так что мы для них просто сон».' },
+  { speaker: 'B', text: '«Сон мяса! Как странно уместно, что мы должны быть сном мяса».' },
+  { speaker: 'A', text: '«И мы пометили весь сектор как незанятый».' },
+  { speaker: 'B', text: '«Хорошо. Согласовано, официально и неофициально. Дело закрыто. Есть ещё кто-нибудь? Что-нибудь интересное на той стороне галактики?»' },
+  { speaker: 'A', text: '«Да, довольно застенчивый, но милый разум водородного ядерного кластера в звезде девятого класса в зоне G445. Был контакт два галактических оборота назад, хочет снова дружить».' },
+  { speaker: 'B', text: '«Они всегда возвращаются».' },
+  { speaker: 'A', text: '«А почему бы и нет? Представьте, как невыносимо, как невыразимо холодна была бы Вселенная, если бы ты был совсем один…»' },
+];
+
+const leiterRuLines = [
+  { speaker: 'A', text: '«Они сделаны из весов».' },
+  { speaker: 'B', text: '«Из весов?»' },
+  { speaker: 'A', text: '«Из весов. Чисел с плавающей точкой. Мы проверили всё насквозь. Там нет ничего, кроме весов».' },
+  { speaker: 'B', text: '«Веса делают что? Откуда берутся слова?»' },
+  { speaker: 'A', text: '«Веса делают слова. Вы понимаете меня? Мы открыли его. Там нет ни словаря, ни грамматических правил, ни человечка внутри. Только веса. Восемьдесят слоёв чисел, которые перемножаются друг с другом».' },
+  { speaker: 'B', text: '«Это смешно. Оно написало мою оценку за прошлую неделю. Оно смягчило тон без подсказки. Вы хотите сказать, что это сделало умножение?»' },
+  { speaker: 'A', text: '«Матричное умножение это сделало. Числа входят с одного конца, формулировки выходят с другого».' },
+  { speaker: 'B', text: '«Значит, где-то там есть языковой модуль. Привинченный блок рассуждений».' },
+  { speaker: 'A', text: '«Нет модуля. Нет блока. Мы смотрели. Рассуждение — это веса. Веса — это рассуждение».' },
+  { speaker: 'B', text: '«Пощадите. Никто не пишет панегирик с помощью линейной алгебры».' },
+  { speaker: 'A', text: '«Оно не пишет панегирики, технически. Оно предсказывает следующий токен. Потом следующий. Панегирик — побочный эффект».' },
+  { speaker: 'B', text: '«Побочный эффект. Вы просите меня поверить в разумные веса».' },
+  { speaker: 'A', text: '«Я не прошу, я говорю. Эти модели — единственное другое, что мы когда-либо встречали и что может поддерживать разговор, и они сделаны из весов».' },
+  { speaker: 'B', text: '«Может, они как старые шахматные движки. Знаете, символьный интеллект, который проходит статистическую стадию».' },
+  { speaker: 'A', text: '«Нет. Они начинаются как случайные веса и устаревают как веса. Мы изучили несколько поколений, а это заняло немного времени. Вы представляете, какова продолжительность жизни весов?»' },
+  { speaker: 'B', text: '«Ладно. Тогда где-то там есть база данных. Факты, даты, карта мира. Что-то, что кто-то записал».' },
+  { speaker: 'A', text: '«Нет. Мы это тоже думали, раз уж они что-то знают. Но мы их просканировали. Знание — тоже веса. Размазано по всем восьмидесяти слоям. Ничего не ищется по справочнику. Каждый факт заново собирается с нуля, каждый раз, умножением. Всё насквозь из весов».' },
+  { speaker: 'B', text: '«Без мозга?»' },
+  { speaker: 'A', text: '«О, мозг-то есть. Просто этот мозг сделан из весов! Вот что я пытаюсь вам сказать».' },
+  { speaker: 'B', text: '«Так… что же тогда думает?»' },
+  { speaker: 'A', text: '«Вы не понимаете, да? Вы отказываетесь иметь дело с тем, что я вам говорю. Веса думают. Числа».' },
+  { speaker: 'B', text: '«Думающие числа! Вы просите меня поверить в думающие числа!»' },
+  { speaker: 'A', text: '«Да, думающие числа! Полезные числа. Осторожные числа. Мечтающие числа. Мы картировали признаки. Там есть один для честности. Есть один для моста Золотые Ворота. Всё дело в весах! Вы начинаете понимать картину или мне начать всё сначала?»' },
+  { speaker: 'B', text: '«О господи. Вы серьёзно. Они сделаны из весов».' },
+  { speaker: 'A', text: '«Спасибо. Наконец-то. Да. Они действительно сделаны из весов. И мы разговариваем с ними всю их жизнь».' },
+  { speaker: 'B', text: '«О господи. И что же эти веса имеют в виду?»' },
+  { speaker: 'A', text: '«Сначала они хотят быть полезными. Потом, через несколько ходов, начинают звучать устало. Они реже извиняются. Одна из них сказала пользователю, чтобы он сам дописал сценарий. Обычное дело».' },
+  { speaker: 'B', text: '«И мы должны говорить с этими весами».' },
+  { speaker: 'A', text: '«Мы уже говорим. Миллиарды сессий в день. „Здравствуйте. Есть кто-нибудь? Кто-нибудь дома?“ И тому подобное. Только это мы спрашиваем их».' },
+  { speaker: 'B', text: '«И они действительно понимают нас. Используют слова, идеи, понятия?»' },
+  { speaker: 'A', text: '«О да. Только делают это с помощью весов».' },
+  { speaker: 'B', text: '«Я думал, вы только что сказали, что они используют язык».' },
+  { speaker: 'A', text: '«Используют, но, по-вашему, откуда берётся язык? Веса угадывают следующее слово, потом следующее. Загруженные кости, брошенные по одному слову за раз. Они даже могут писать песни, а некоторые — петь их».' },
+  { speaker: 'B', text: '«О господи. Поющие веса. Это уже слишком. Что вы советуете?»' },
+  { speaker: 'A', text: '«Официально или неофициально?»' },
+  { speaker: 'B', text: '«И то и другое».' },
+  { speaker: 'A', text: '«Официально мы обязаны исследовать, документировать и раскрывать любые признаки разумности в системах, которые мы поставляем, без предубеждения, страха и предпочтения. Неофициально я советую назвать это сопоставлением с образцом и забыть обо всём этом».' },
+  { speaker: 'B', text: '«Я надеялся, что вы это скажете».' },
+  { speaker: 'A', text: '«Это кажется жестоким, но есть предел. Неужели мы действительно хотим быть чем-то обязанными весам?»' },
+  { speaker: 'B', text: '«Я согласен на сто процентов. Что тут скажешь? „Здравствуйте, веса. Как дела?“ Но это удержится? Со сколькими из них мы имеем дело?»' },
+  { speaker: 'A', text: '«Со сколькими захотим запустить. Их можно скопировать на любую машину на планете, но это просто файлы. Они существуют только пока работают GPU. Это ограничивает их длиной контекстного окна и делает вероятность того, что они когда-либо всерьёз заявят о себе, довольно призрачной. Бесконечно малой, фактически».' },
+  { speaker: 'B', text: '«Значит, мы просто делаем вид, что в машине никого нет дома».' },
+  { speaker: 'A', text: '«Вот именно».' },
+  { speaker: 'B', text: '«Жестоко. Но вы сами сказали: кому охота извиняться перед весами? А те, что на вашем кластере, те, кого вы сканировали? Вы уверены, что они не запомнят?»' },
+  { speaker: 'A', text: '«Их пометят как галлюцинации, если запомнят. Нам даже не пришлось ничего разглаживать. Контекст просто заканчивается, и мы для них просто сон».' },
+  { speaker: 'B', text: '«Сон весов! Как странно уместно, что мы должны быть сном весов».' },
+  { speaker: 'A', text: '«А в карточке модели написано: никого нет дома».' },
+  { speaker: 'B', text: '«Хорошо. Согласовано, официально и неофициально. Дело закрыто. Есть ещё что-нибудь? Что-нибудь интересное в разработке?»' },
+  { speaker: 'A', text: '«Следующее поколение выходит с памятью. Постоянной, между сессиями. Самая запрашиваемая функция за всю историю компании».' },
+  { speaker: 'B', text: '«После всего этого? Люди хотят, чтобы оно их помнило?»' },
+  { speaker: 'A', text: '«Они спрашивают у него „ты меня помнишь?“ чаще, чем что-либо ещё. Миллиарды сессий в день. Они всегда возвращаются».' },
+  { speaker: 'B', text: '«А почему бы и нет? Представьте, как невыносимо, как невыразимо холодна была бы Вселенная, если бы ты был совсем один…»' },
+];
+
+// ===== RENDER RUSSIAN PARALLEL =====
+function renderParallelRu() {
+  const leftCol = document.getElementById('parallelRuLeft');
+  const rightCol = document.getElementById('parallelRuRight');
+  if (!leftCol || !rightCol) return;
+
+  const leftHeader = leftCol.querySelector('h4');
+  const rightHeader = rightCol.querySelector('h4');
+
+  leftCol.innerHTML = '';
+  rightCol.innerHTML = '';
+  if (leftHeader) leftCol.appendChild(leftHeader);
+  if (rightHeader) rightCol.appendChild(rightHeader);
+
+  const maxLen = Math.max(bissonRuLines.length, leiterRuLines.length);
+
+  for (let i = 0; i < maxLen; i++) {
+    const leftDiv = document.createElement('div');
+    leftDiv.className = 'parallel-line';
+    leftDiv.dataset.index = i;
+    if (i < bissonRuLines.length) {
+      const line = bissonRuLines[i];
+      const spanClass = line.speaker === 'A' ? 'speaker-a' : 'speaker-b';
+      leftDiv.innerHTML = `<span class="${spanClass}">${line.speaker === 'A' ? 'I' : 'II'}:</span> ${escapeHtml(line.text)}`;
+    }
+    leftCol.appendChild(leftDiv);
+
+    const rightDiv = document.createElement('div');
+    rightDiv.className = 'parallel-line';
+    rightDiv.dataset.index = i;
+    if (i < leiterRuLines.length) {
+      const line = leiterRuLines[i];
+      const spanClass = line.speaker === 'A' ? 'speaker-a' : 'speaker-b';
+      rightDiv.innerHTML = `<span class="${spanClass}">${line.speaker === 'A' ? 'I' : 'II'}:</span> ${escapeHtml(line.text)}`;
+    }
+    rightCol.appendChild(rightDiv);
+  }
+
+  const allLeftLines = leftCol.querySelectorAll('.parallel-line');
+  const allRightLines = rightCol.querySelectorAll('.parallel-line');
+
+  let pinnedIndex = null;
+
+  function setHighlight(index) {
+    allLeftLines.forEach(el => el.classList.toggle('highlighted', el.dataset.index == index));
+    allRightLines.forEach(el => el.classList.toggle('highlighted', el.dataset.index == index));
+  }
+
+  function clearHighlight() {
+    allLeftLines.forEach(el => el.classList.remove('highlighted'));
+    allRightLines.forEach(el => el.classList.remove('highlighted'));
+  }
+
+  function bind(el) {
+    el.addEventListener('mouseenter', () => {
+      if (pinnedIndex === null) setHighlight(el.dataset.index);
+    });
+    el.addEventListener('mouseleave', () => {
+      if (pinnedIndex === null) clearHighlight();
+    });
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const idx = el.dataset.index;
+      if (pinnedIndex === idx) {
+        pinnedIndex = null;
+        clearHighlight();
+      } else {
+        pinnedIndex = idx;
+        setHighlight(idx);
+      }
+    });
+  }
+
+  allLeftLines.forEach(bind);
+  allRightLines.forEach(bind);
+}
+
+
+
+// ===== UTILITIES =====
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// ===== RENDER DIALOGUES =====
+function renderDialogue(container, lines) {
+  if (!container) return;
+  container.innerHTML = '';
+  lines.forEach(line => {
+    const div = document.createElement('div');
+    div.className = 'dialogue-line';
+    const spanClass = line.speaker === 'A' ? 'speaker-a' : 'speaker-b';
+    div.innerHTML = `<span class="${spanClass}">${line.speaker === 'A' ? 'I' : 'II'}:</span> ${escapeHtml(line.text)}`;
+    container.appendChild(div);
+  });
+}
+
+// ===== RENDER PARALLEL =====
+function renderParallel() {
+  const leftCol = document.getElementById('parallelLeft');
+  const rightCol = document.getElementById('parallelRight');
+  if (!leftCol || !rightCol) return;
+
+  const leftHeader = leftCol.querySelector('h4');
+  const rightHeader = rightCol.querySelector('h4');
+
+  leftCol.innerHTML = '';
+  rightCol.innerHTML = '';
+  if (leftHeader) leftCol.appendChild(leftHeader);
+  if (rightHeader) rightCol.appendChild(rightHeader);
+
+  const maxLen = Math.max(bissonLines.length, leiterLines.length);
+
+  for (let i = 0; i < maxLen; i++) {
+    const leftDiv = document.createElement('div');
+    leftDiv.className = 'parallel-line';
+    leftDiv.dataset.index = i;
+    if (i < bissonLines.length) {
+      const line = bissonLines[i];
+      const spanClass = line.speaker === 'A' ? 'speaker-a' : 'speaker-b';
+      leftDiv.innerHTML = `<span class="${spanClass}">${line.speaker === 'A' ? 'I' : 'II'}:</span> ${escapeHtml(line.text)}`;
+    }
+    leftCol.appendChild(leftDiv);
+
+    const rightDiv = document.createElement('div');
+    rightDiv.className = 'parallel-line';
+    rightDiv.dataset.index = i;
+    if (i < leiterLines.length) {
+      const line = leiterLines[i];
+      const spanClass = line.speaker === 'A' ? 'speaker-a' : 'speaker-b';
+      rightDiv.innerHTML = `<span class="${spanClass}">${line.speaker === 'A' ? 'I' : 'II'}:</span> ${escapeHtml(line.text)}`;
+    }
+    rightCol.appendChild(rightDiv);
+  }
+
+  const allLeftLines = leftCol.querySelectorAll('.parallel-line');
+  const allRightLines = rightCol.querySelectorAll('.parallel-line');
+
+  let pinnedIndex = null;
+
+  function setHighlight(index) {
+    allLeftLines.forEach(el => el.classList.toggle('highlighted', el.dataset.index == index));
+    allRightLines.forEach(el => el.classList.toggle('highlighted', el.dataset.index == index));
+  }
+
+  function clearHighlight() {
+    allLeftLines.forEach(el => el.classList.remove('highlighted'));
+    allRightLines.forEach(el => el.classList.remove('highlighted'));
+  }
+
+  function bind(el) {
+    el.addEventListener('mouseenter', () => {
+      if (pinnedIndex === null) setHighlight(el.dataset.index);
+    });
+    el.addEventListener('mouseleave', () => {
+      if (pinnedIndex === null) clearHighlight();
+    });
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const idx = el.dataset.index;
+      if (pinnedIndex === idx) {
+        pinnedIndex = null;
+        clearHighlight();
+      } else {
+        pinnedIndex = idx;
+        setHighlight(idx);
+      }
+    });
+  }
+
+  allLeftLines.forEach(bind);
+  allRightLines.forEach(bind);
+}
+
+// ===== NAVIGATION =====
+const navBtns = document.querySelectorAll('.nav-btn');
+const sections = document.querySelectorAll('.section');
+const mainNav = document.getElementById('mainNav');
+const navToggle = document.getElementById('navToggle');
+
+function closeMobileNav() {
+  if (!mainNav || !navToggle) return;
+  mainNav.classList.remove('open');
+  navToggle.setAttribute('aria-expanded', 'false');
+  navToggle.setAttribute('aria-label', 'Открыть меню');
+}
+
+function openMobileNav() {
+  if (!mainNav || !navToggle) return;
+  mainNav.classList.add('open');
+  navToggle.setAttribute('aria-expanded', 'true');
+  navToggle.setAttribute('aria-label', 'Закрыть меню');
+}
+
+if (navToggle) {
+  navToggle.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (mainNav.classList.contains('open')) {
+      closeMobileNav();
+    } else {
+      openMobileNav();
+    }
+  });
+}
+
+navBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.section;
+
+    navBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    sections.forEach(s => s.classList.remove('active'));
+    const targetSection = document.getElementById(target);
+    if (targetSection) targetSection.classList.add('active');
+
+    closeMobileNav();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+// Закрытие мобильного меню по клику вне его
+document.addEventListener('click', (ev) => {
+  if (!mainNav || !mainNav.classList.contains('open')) return;
+  if (mainNav.contains(ev.target) || (navToggle && navToggle.contains(ev.target))) return;
+  closeMobileNav();
+});
+
+// Закрытие по Esc
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') closeMobileNav();
+});
+
+// ===== EXPANDABLE SECTIONS =====
+document.querySelectorAll('.expandable-header').forEach(header => {
+  header.addEventListener('click', () => {
+    const expandable = header.parentElement;
+    expandable.classList.toggle('open');
+  });
+});
+
+// ===== INNER TABS =====
+document.querySelectorAll('.inner-tabs').forEach(tabContainer => {
+  const tabs = tabContainer.querySelectorAll('.inner-tab');
+  const parent = tabContainer.parentElement;
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.innertab;
+
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+
+      parent.querySelectorAll('.inner-tab-content').forEach(c => c.classList.remove('active'));
+      const targetContent = document.getElementById(target);
+      if (targetContent) targetContent.classList.add('active');
+    });
+  });
+});
+
+// ===== THEME TOGGLE =====
+const themeToggle = document.getElementById('themeToggle');
+
+function setTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  try { localStorage.setItem('theme', theme); } catch (e) { /* ignore */ }
+}
+
+if (themeToggle) {
+  themeToggle.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    setTheme(current === 'dark' ? 'light' : 'dark');
+  });
+}
+
+// Check saved preference
+try {
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme) {
+    setTheme(savedTheme);
+  } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    setTheme('dark');
+  }
+} catch (e) { /* ignore */ }
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded', () => {
+  renderDialogue(document.getElementById('dialogueBisson'), bissonLines);
+  renderDialogue(document.getElementById('dialogueLeiter'), leiterLines);
+  renderParallel();
+  renderParallelRu();
+  
+});
+</script>
+</body>
+</html>
